@@ -39,13 +39,64 @@
                 <p class="text-[11px] text-emerald-400" id="sync-status">Kết nối Firebase Real-time</p>
             </div>
         </div>
+        <button id="btn-back-home" onclick="goBackToModeSelect()" class="hidden text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg border border-slate-700 transition">
+            ← Đổi chế độ
+        </button>
         <button id="btn-leave-room" onclick="leaveRoom()" class="hidden text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg border border-slate-700 transition">
             Thoát bàn
         </button>
     </header>
 
-    <!-- MÀN HÌNH 1: SẢNH CHỜ -->
-    <main id="lobby-screen" class="w-full max-w-md space-y-4">
+    <!-- MÀN HÌNH 0: CHỌN CHẾ ĐỘ CHƠI TẠI HOME -->
+    <main id="mode-select-screen" class="w-full max-w-md space-y-4">
+        <div class="glass-card rounded-2xl p-5 space-y-4">
+            <div class="text-center space-y-1">
+                <h2 class="text-base font-extrabold text-white">Chọn Hình Thức Chơi</h2>
+                <p class="text-xs text-slate-400">Chọn kiểu tính tiền phù hợp với sòng của nhóm bạn</p>
+            </div>
+
+            <div class="space-y-3 pt-1">
+                <!-- Lựa chọn 1: Cái / Con -->
+                <button type="button" onclick="selectAppMode('dealer')" 
+                    class="w-full btn-press text-left p-4 rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border border-emerald-500/30 hover:border-emerald-400 transition group">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-2xl">
+                                👑
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-sm text-white group-hover:text-emerald-300 transition">1. Chế độ Cái / Con</h3>
+                                <p class="text-xs text-slate-400 mt-0.5">Xì dách, Bài cào, Bầu cua... Mỗi người tự cầm máy đặt cược với Nhà Cái.</p>
+                            </div>
+                        </div>
+                        <span class="text-slate-500 group-hover:text-emerald-400 font-bold text-lg ml-2">→</span>
+                    </div>
+                </button>
+
+                <!-- Lựa chọn 2: Tùy Chọn -->
+                <button type="button" onclick="selectAppMode('custom')" 
+                    class="w-full btn-press text-left p-4 rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border border-purple-500/30 hover:border-purple-400 transition group">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-xl bg-purple-500/20 border border-purple-500/30 flex items-center justify-center text-2xl">
+                                🎲
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-sm text-white group-hover:text-purple-300 transition">2. Chế độ Tùy Chọn (Ghi Sổ)</h3>
+                                <p class="text-xs text-slate-400 mt-0.5">Tiến lên, Phỏm, Mậu binh... 1 người cầm máy nhập Ăn / Huề / Thua cho cả nhóm (tổng = 0).</p>
+                            </div>
+                        </div>
+                        <span class="text-slate-500 group-hover:text-purple-400 font-bold text-lg ml-2">→</span>
+                    </div>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- LUỒNG 1: CHẾ ĐỘ CÁI / CON (SẢNH CHỜ NHƯ HIỆN TẠI)                     -->
+    <!-- ===================================================================== -->
+    <main id="lobby-screen" class="hidden w-full max-w-md space-y-4">
         <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
             
             <!-- Thanh điều hướng 3 mục rõ nghĩa -->
@@ -135,7 +186,99 @@
         </div>
     </main>
 
-    <!-- MODAL CẢNH BÁO TRÙNG TÊN KHI VÀO BÀN -->
+    <!-- ===================================================================== -->
+    <!-- LUỒNG 2: CHẾ ĐỘ TÙY CHỌN (1 NGƯỜI CẦM MÁY GHI SỔ ĂN / HUỀ / THUA)      -->
+    <!-- ===================================================================== -->
+    <main id="custom-mode-screen" class="hidden w-full max-w-md space-y-4 pb-12">
+        
+        <!-- Quản lý danh sách người chơi -->
+        <div class="glass-card rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="font-bold text-sm text-white flex items-center gap-1.5">
+                        <span>🎲</span>
+                        <span>Bàn Tùy Chọn • Ván #<span id="custom-round-num" class="text-purple-400">1</span></span>
+                    </h2>
+                    <p class="text-[11px] text-slate-400">Thêm người chơi và nhập Ăn / Huề / Thua từng ván</p>
+                </div>
+                <button onclick="resetCustomSession()" class="text-[11px] bg-rose-950/60 hover:bg-rose-900 text-rose-400 border border-rose-800/50 px-2.5 py-1.5 rounded-lg">
+                    Làm mới bàn
+                </button>
+            </div>
+
+            <!-- Ô thêm người chơi mới -->
+            <div class="flex gap-2">
+                <input type="text" id="custom-new-player-input" placeholder="Nhập tên người chơi (VD: Trí, Nam, Lan...)" 
+                    onkeydown="if(event.key==='Enter') addCustomPlayer()"
+                    class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-purple-500">
+                <button onclick="addCustomPlayer()" class="btn-press bg-purple-600 hover:bg-purple-500 text-white font-semibold px-4 py-2 rounded-xl text-xs whitespace-nowrap">
+                    + Thêm
+                </button>
+            </div>
+        </div>
+
+        <!-- Bảng Tổng Sổ Tùy Chọn -->
+        <div class="glass-card rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-2.5">
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Tổng Kết Từng Người (<span id="custom-total-rounds-badge">0</span> ván)</h3>
+                <span id="custom-overall-check" class="text-[11px] text-emerald-400 font-medium">Tổng sổ: 0k</span>
+            </div>
+            <div id="custom-scoreboard-list" class="space-y-1.5">
+                <p class="text-xs text-slate-500 text-center py-2">Chưa có người chơi nào. Hãy thêm ít nhất 2 người!</p>
+            </div>
+        </div>
+
+        <!-- Khu vực nhập kết quả Ván Hiện Tại -->
+        <div id="custom-active-round-card" class="glass-card rounded-2xl p-4 space-y-3.5">
+            <div class="flex items-center justify-between">
+                <h3 class="font-bold text-sm text-white">Nhập Kết Quả Ván #<span id="custom-active-round-title">1</span></h3>
+                <button onclick="clearCustomRoundInputs()" class="text-[11px] text-slate-400 hover:text-white underline">
+                    Đặt lại ván này
+                </button>
+            </div>
+
+            <!-- Danh sách từng người chơi với 3 nút: Ăn / Huề / Thua + Nhập tiền + Gợi ý 5k-100k -->
+            <div id="custom-round-players-list" class="space-y-3">
+                <div class="text-center py-5 bg-slate-900/40 rounded-xl border border-dashed border-slate-800 text-xs text-slate-500">
+                    Thêm người chơi ở khung trên để bắt đầu nhập điểm
+                </div>
+            </div>
+
+            <!-- Thanh kiểm tra cân bằng tổng ván = 0 -->
+            <div id="custom-balance-bar" class="p-3 rounded-xl bg-slate-950/90 border border-slate-800 space-y-1.5">
+                <div class="flex justify-between text-xs">
+                    <span class="text-emerald-400">Tổng Ăn: <strong id="custom-sum-win">0k</strong></span>
+                    <span class="text-rose-400">Tổng Thua: <strong id="custom-sum-lose">0k</strong></span>
+                </div>
+                <div class="pt-1.5 border-t border-slate-800/80 flex items-center justify-between">
+                    <span class="text-xs text-slate-400">Chênh lệch ván (phải bằng 0k):</span>
+                    <span id="custom-round-diff" class="font-mono font-bold text-sm text-slate-300">0k</span>
+                </div>
+            </div>
+
+            <!-- Nút Chốt Ván -->
+            <button id="btn-settle-custom-round" onclick="settleCustomRound()" 
+                class="w-full btn-press bg-purple-600 hover:bg-purple-500 text-white font-bold py-3 rounded-xl text-sm transition shadow-lg shadow-purple-900/20">
+                ✓ Chốt Ván Này (Tổng = 0k)
+            </button>
+        </div>
+
+        <!-- Lịch sử các ván đã chốt (Chế độ Tùy Chọn) -->
+        <div class="glass-card rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Lịch sử các ván đã chốt</h3>
+                <button id="btn-undo-custom-round" onclick="undoLastCustomRound()" class="hidden text-[11px] text-amber-400 hover:underline">
+                    ↩ Hoàn tác ván gần nhất
+                </button>
+            </div>
+            <div id="custom-history-list" class="space-y-2 text-xs max-h-64 overflow-y-auto">
+                <p class="text-slate-500 text-center py-2">Chưa có ván nào được chốt.</p>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- MODAL CẢNH BÁO TRÙNG TÊN KHI VÀO BÀN (CHẾ ĐỘ CÁI/CON) -->
     <div id="duplicate-name-modal" onclick="closeDuplicateModal()" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
         <div onclick="event.stopPropagation()" class="w-full max-w-sm bg-slate-900 border-2 border-amber-500/50 rounded-2xl p-5 shadow-2xl space-y-4">
             <div class="flex items-center gap-2.5">
@@ -166,7 +309,7 @@
         </div>
     </div>
 
-    <!-- MÀN HÌNH 2: BÀN CHƠI CHÍNH -->
+    <!-- MÀN HÌNH 2: BÀN CHƠI CHÍNH (CHẾ ĐỘ CÁI / CON) -->
     <main id="game-screen" class="hidden w-full max-w-md space-y-4 pb-12">
         
         <!-- Thông tin phòng, Mã cá nhân & Đổi tên -->
@@ -304,7 +447,7 @@
             </div>
         </div>
 
-        <!-- MÀN HÌNH TỔNG KẾT CUỐI BUỔI (TÍNH TRỰC TIẾP TỪ HISTORY) -->
+        <!-- MÀN HÌNH TỔNG KẾT CUỐI BUỔI -->
         <div id="final-summary-panel" class="hidden glass-card rounded-2xl p-5 border-2 border-amber-500/40 space-y-4">
             <div class="text-center">
                 <span class="text-2xl">🏆</span>
@@ -375,9 +518,7 @@
                 </p>
             </div>
 
-            <div id="change-dealer-candidates" class="space-y-2 max-h-60 overflow-y-auto">
-                <!-- Render danh sách thành viên để chọn -->
-            </div>
+            <div id="change-dealer-candidates" class="space-y-2 max-h-60 overflow-y-auto"></div>
 
             <button type="button" onclick="closeChangeDealerModal()" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold py-2.5 rounded-xl border border-slate-700">
                 Hủy
@@ -396,9 +537,7 @@
                 <button onclick="closeEditLastRoundModal()" class="text-slate-400 hover:text-white text-sm px-2 py-1">✕</button>
             </div>
 
-            <div id="edit-round-players-list" class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
-                <!-- Render danh sách người chơi trong ván gần nhất -->
-            </div>
+            <div id="edit-round-players-list" class="space-y-2.5 max-h-72 overflow-y-auto pr-1"></div>
 
             <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800">
                 <button type="button" onclick="closeEditLastRoundModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold py-2.5 rounded-xl border border-slate-700">
@@ -431,9 +570,10 @@
         const db = getDatabase(app);
 
         // ==========================================
-        // TRẠNG THÁI ỨNG DỤNG
+        // TRẠNG THÁI CHUNG
         // ==========================================
         let state = {
+            appMode: null, // 'dealer' | 'custom'
             lobbyTab: 'join', // 'join' | 'create' | 'rejoin'
             roomCode: '',
             myPlayerCode: '',
@@ -441,10 +581,43 @@
             roomData: null,
             roomListenerRef: null,
             tempOutcomes: {},
-            editOutcomes: {}, // Dùng khi sửa ván gần nhất: { [pCode]: { result: 'win'|'lose'|'tie', x2: bool, bet: number, name: string } }
+            editOutcomes: {},
             pendingDuplicateMatch: null
         };
         window.state = state;
+
+        // ==========================================
+        // TRẠNG THÁI CHẾ ĐỘ TÙY CHỌN (CUSTOM MODE)
+        // ==========================================
+        let customState = {
+            players: [], // [{ id, name }]
+            // currentInputs: { [playerId]: { status: 'win' | 'tie' | 'lose', amount: number } }
+            currentInputs: {},
+            // history: [{ roundNumber, timestamp, entries: { [playerId]: { name, status, amount, net } } }]
+            history: []
+        };
+
+        function loadCustomStateFromStorage() {
+            try {
+                const saved = localStorage.getItem('custom_card_session_v1');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    customState.players = Array.isArray(parsed.players) ? parsed.players : [];
+                    customState.currentInputs = parsed.currentInputs || {};
+                    customState.history = Array.isArray(parsed.history) ? parsed.history : [];
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function saveCustomStateToStorage() {
+            try {
+                localStorage.setItem('custom_card_session_v1', JSON.stringify(customState));
+            } catch (e) {
+                console.error(e);
+            }
+        }
 
         function generateShortCode(length = 4) {
             const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -473,7 +646,394 @@
         }
 
         // ==========================================
-        // TÍNH TỔNG SỐ DƯ TỪ HISTORY (HỖ TRỢ ĐỔI VAI LÀM CÁI QUA CÁC VÁN)
+        // ĐIỀU HƯỚNG CHỌN CHẾ ĐỘ Ở HOME
+        // ==========================================
+        window.selectAppMode = function(mode) {
+            state.appMode = mode;
+            document.getElementById('mode-select-screen').classList.add('hidden');
+            document.getElementById('btn-back-home').classList.remove('hidden');
+
+            if (mode === 'dealer') {
+                document.getElementById('lobby-screen').classList.remove('hidden');
+                document.getElementById('custom-mode-screen').classList.add('hidden');
+                document.getElementById('sync-status').textContent = 'Chế độ Cái / Con • Firebase Real-time';
+            } else if (mode === 'custom') {
+                document.getElementById('lobby-screen').classList.add('hidden');
+                document.getElementById('custom-mode-screen').classList.remove('hidden');
+                document.getElementById('sync-status').textContent = 'Chế độ Tùy Chọn • Cân bằng tổng = 0k';
+                loadCustomStateFromStorage();
+                renderCustomModeScreen();
+            }
+        };
+
+        window.goBackToModeSelect = function() {
+            state.appMode = null;
+            document.getElementById('lobby-screen').classList.add('hidden');
+            document.getElementById('custom-mode-screen').classList.add('hidden');
+            document.getElementById('btn-back-home').classList.add('hidden');
+            document.getElementById('mode-select-screen').classList.remove('hidden');
+            document.getElementById('sync-status').textContent = 'Kết nối Firebase Real-time';
+        };
+
+        // ==========================================
+        // LOGIC CHẾ ĐỘ TÙY CHỌN (ĂN / HUỀ / THUA, TỔNG = 0)
+        // ==========================================
+        window.addCustomPlayer = function() {
+            const input = document.getElementById('custom-new-player-input');
+            const name = input.value.trim();
+            if (!name) {
+                showToast('Vui lòng nhập tên người chơi!');
+                input.focus();
+                return;
+            }
+            const exists = customState.players.some(p => p.name.trim().toLowerCase() === name.toLowerCase());
+            if (exists) {
+                showToast(`Tên "${name}" đã có trong danh sách!`);
+                return;
+            }
+
+            const newId = 'cp_' + generateShortCode(6);
+            customState.players.push({ id: newId, name: name });
+            customState.currentInputs[newId] = { status: 'tie', amount: 0 };
+            input.value = '';
+            saveCustomStateToStorage();
+            renderCustomModeScreen();
+            showToast(`Đã thêm ${name}`);
+        };
+
+        window.removeCustomPlayer = function(playerId) {
+            const hasPlayed = customState.history.some(r => r.entries && r.entries[playerId]);
+            if (hasPlayed) {
+                showToast('🚫 Người chơi này đã có dữ liệu ván trước, không thể xóa!');
+                return;
+            }
+            customState.players = customState.players.filter(p => p.id !== playerId);
+            delete customState.currentInputs[playerId];
+            saveCustomStateToStorage();
+            renderCustomModeScreen();
+        };
+
+        window.setCustomPlayerStatus = function(playerId, status) {
+            // status: 'win' | 'tie' | 'lose'
+            if (!customState.currentInputs[playerId]) {
+                customState.currentInputs[playerId] = { status: 'tie', amount: 0 };
+            }
+            customState.currentInputs[playerId].status = status;
+            if (status === 'tie') {
+                customState.currentInputs[playerId].amount = 0;
+            }
+            saveCustomStateToStorage();
+            renderCustomRoundPlayers();
+            updateCustomBalanceIndicator();
+        };
+
+        window.setCustomPlayerAmount = function(playerId, rawVal) {
+            if (!customState.currentInputs[playerId]) {
+                customState.currentInputs[playerId] = { status: 'win', amount: 0 };
+            }
+            const num = Math.max(0, parseInt(rawVal, 10) || 0);
+            customState.currentInputs[playerId].amount = num;
+            saveCustomStateToStorage();
+            updateCustomBalanceIndicator();
+        };
+
+        window.applyQuickCustomAmount = function(playerId, presetVal) {
+            if (!customState.currentInputs[playerId]) {
+                customState.currentInputs[playerId] = { status: 'win', amount: 0 };
+            }
+            // Bấm gợi ý 5k, 10k, 20k, 50k, 100k sẽ điền trực tiếp mức tiền đó
+            customState.currentInputs[playerId].amount = presetVal;
+            saveCustomStateToStorage();
+            renderCustomRoundPlayers();
+            updateCustomBalanceIndicator();
+        };
+
+        window.clearCustomRoundInputs = function() {
+            customState.players.forEach(p => {
+                customState.currentInputs[p.id] = { status: 'tie', amount: 0 };
+            });
+            saveCustomStateToStorage();
+            renderCustomRoundPlayers();
+            updateCustomBalanceIndicator();
+            showToast('Đã đặt lại ván hiện tại về Huề');
+        };
+
+        function computeCustomRoundTotals() {
+            let sumWin = 0;
+            let sumLose = 0;
+            customState.players.forEach(p => {
+                const inp = customState.currentInputs[p.id] || { status: 'tie', amount: 0 };
+                const amt = Number(inp.amount) || 0;
+                if (inp.status === 'win') sumWin += amt;
+                else if (inp.status === 'lose') sumLose += amt;
+            });
+            const diff = sumWin - sumLose; // Phải bằng 0 mới hợp lệ
+            return { sumWin, sumLose, diff };
+        }
+
+        function updateCustomBalanceIndicator() {
+            const { sumWin, sumLose, diff } = computeCustomRoundTotals();
+            document.getElementById('custom-sum-win').textContent = `${sumWin.toLocaleString('vi-VN')}k`;
+            document.getElementById('custom-sum-lose').textContent = `${sumLose.toLocaleString('vi-VN')}k`;
+
+            const diffEl = document.getElementById('custom-round-diff');
+            const barEl = document.getElementById('custom-balance-bar');
+            const btnSettle = document.getElementById('btn-settle-custom-round');
+
+            if (diff === 0) {
+                diffEl.textContent = '0k (Cân bằng ✓)';
+                diffEl.className = 'font-mono font-bold text-sm text-emerald-400';
+                barEl.className = 'p-3 rounded-xl bg-emerald-950/30 border border-emerald-500/30 space-y-1.5';
+                btnSettle.className = 'w-full btn-press bg-purple-600 hover:bg-purple-500 text-white font-bold py-3 rounded-xl text-sm transition shadow-lg shadow-purple-900/20';
+            } else {
+                const sign = diff > 0 ? '+' : '';
+                const hint = diff > 0 ? `(Thừa Ăn ${diff}k)` : `(Thiếu Ăn ${Math.abs(diff)}k)`;
+                diffEl.textContent = `${sign}${diff.toLocaleString('vi-VN')}k ${hint}`;
+                diffEl.className = 'font-mono font-bold text-xs text-rose-400';
+                barEl.className = 'p-3 rounded-xl bg-rose-950/30 border border-rose-500/40 space-y-1.5';
+                btnSettle.className = 'w-full btn-press bg-slate-800 text-slate-400 border border-slate-700 font-bold py-3 rounded-xl text-sm transition';
+            }
+        }
+
+        window.settleCustomRound = function() {
+            if (customState.players.length < 2) {
+                showToast('Cần ít nhất 2 người chơi trong bàn!');
+                return;
+            }
+
+            const { sumWin, sumLose, diff } = computeCustomRoundTotals();
+            if (diff !== 0) {
+                showToast(`⚠️ Tổng tiền ván chưa bằng 0k (đang lệch ${diff > 0 ? '+' : ''}${diff}k)!`);
+                return;
+            }
+
+            if (sumWin === 0 && sumLose === 0) {
+                if (!confirm('Tất cả đều Huề (0k). Bạn vẫn muốn chốt ván này chứ?')) return;
+            }
+
+            const roundEntries = {};
+            customState.players.forEach(p => {
+                const inp = customState.currentInputs[p.id] || { status: 'tie', amount: 0 };
+                const amt = Number(inp.amount) || 0;
+                let net = 0;
+                if (inp.status === 'win') net = amt;
+                else if (inp.status === 'lose') net = -amt;
+
+                roundEntries[p.id] = {
+                    name: p.name,
+                    status: inp.status,
+                    amount: amt,
+                    net: net
+                };
+            });
+
+            const newRoundNum = customState.history.length + 1;
+            customState.history.unshift({
+                roundNumber: newRoundNum,
+                timestamp: Date.now(),
+                entries: roundEntries
+            });
+
+            // Reset input cho ván mới
+            customState.players.forEach(p => {
+                customState.currentInputs[p.id] = { status: 'tie', amount: 0 };
+            });
+
+            saveCustomStateToStorage();
+            renderCustomModeScreen();
+            showToast(`✅ Đã chốt Ván #${newRoundNum}!`);
+        };
+
+        window.undoLastCustomRound = function() {
+            if (customState.history.length === 0) return;
+            const last = customState.history[0];
+            if (!confirm(`Hoàn tác (xóa) Ván #${last.roundNumber} để nhập lại?`)) return;
+
+            // Khôi phục lại input của ván vừa hoàn tác để người dùng sửa nhanh
+            Object.entries(last.entries || {}).forEach(([pId, entry]) => {
+                customState.currentInputs[pId] = {
+                    status: entry.status || 'tie',
+                    amount: entry.amount || 0
+                };
+            });
+
+            customState.history.shift();
+            saveCustomStateToStorage();
+            renderCustomModeScreen();
+            showToast(`Đã hoàn tác Ván #${last.roundNumber}`);
+        };
+
+        window.resetCustomSession = function() {
+            if (!confirm('Xóa toàn bộ ván đấu và danh sách người chơi để tạo bàn mới từ đầu?')) return;
+            customState = { players: [], currentInputs: {}, history: [] };
+            saveCustomStateToStorage();
+            renderCustomModeScreen();
+            showToast('Đã làm mới bàn Tùy Chọn');
+        };
+
+        function renderCustomModeScreen() {
+            const nextRound = customState.history.length + 1;
+            document.getElementById('custom-round-num').textContent = nextRound;
+            document.getElementById('custom-active-round-title').textContent = nextRound;
+            document.getElementById('custom-total-rounds-badge').textContent = customState.history.length;
+
+            // Tính tổng số dư từng người từ history
+            const totalsById = {};
+            const playedIds = new Set();
+            customState.players.forEach(p => { totalsById[p.id] = 0; });
+
+            customState.history.forEach(round => {
+                Object.entries(round.entries || {}).forEach(([pId, entry]) => {
+                    playedIds.add(pId);
+                    if (totalsById[pId] === undefined) totalsById[pId] = 0;
+                    totalsById[pId] += (Number(entry.net) || 0);
+                });
+            });
+
+            // 1. Render Bảng Tổng Kết
+            const sbContainer = document.getElementById('custom-scoreboard-list');
+            if (customState.players.length === 0) {
+                sbContainer.innerHTML = '<p class="text-xs text-slate-500 text-center py-2">Chưa có người chơi nào. Hãy thêm ít nhất 2 người!</p>';
+            } else {
+                let grandCheck = 0;
+                sbContainer.innerHTML = customState.players.map(p => {
+                    const bal = totalsById[p.id] || 0;
+                    grandCheck += bal;
+                    const canDelete = !playedIds.has(p.id);
+
+                    let balText = '0k';
+                    let balColor = 'text-slate-400';
+                    if (bal > 0) {
+                        balText = `+${bal.toLocaleString('vi-VN')}k`;
+                        balColor = 'text-emerald-400 font-bold';
+                    } else if (bal < 0) {
+                        balText = `-${Math.abs(bal).toLocaleString('vi-VN')}k`;
+                        balColor = 'text-rose-400 font-bold';
+                    }
+
+                    const delBtn = canDelete 
+                        ? `<button onclick="removeCustomPlayer('${p.id}')" class="ml-2 text-slate-500 hover:text-rose-400 text-xs px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700" title="Xóa người chơi">✕</button>` 
+                        : '';
+
+                    return `
+                        <div class="flex items-center justify-between py-1.5 px-2.5 rounded-lg bg-slate-900/60">
+                            <span class="text-sm font-medium text-white">${p.name}</span>
+                            <div class="flex items-center">
+                                <span class="font-mono text-xs ${balColor}">${balText}</span>
+                                ${delBtn}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                document.getElementById('custom-overall-check').textContent = `Tổng đối soát: ${grandCheck}k`;
+            }
+
+            // 2. Render Khu vực nhập ván hiện tại
+            renderCustomRoundPlayers();
+            updateCustomBalanceIndicator();
+
+            // 3. Render Lịch sử
+            const histContainer = document.getElementById('custom-history-list');
+            const undoBtn = document.getElementById('btn-undo-custom-round');
+            if (customState.history.length > 0) {
+                undoBtn.classList.remove('hidden');
+            } else {
+                undoBtn.classList.add('hidden');
+            }
+
+            if (customState.history.length === 0) {
+                histContainer.innerHTML = '<p class="text-slate-500 text-center py-2">Chưa có ván nào được chốt.</p>';
+            } else {
+                histContainer.innerHTML = customState.history.map(item => {
+                    const tags = Object.values(item.entries || {}).map(e => {
+                        const color = e.net > 0 ? 'text-emerald-400' : e.net < 0 ? 'text-rose-400' : 'text-slate-400';
+                        return `<span class="inline-block bg-slate-900 px-2 py-0.5 rounded mr-1.5 mb-1 border border-slate-800">
+                            ${e.name}: <strong class="${color}">${formatMoney(e.net)}</strong>
+                        </span>`;
+                    }).join('');
+
+                    return `
+                        <div class="p-2.5 rounded-xl bg-slate-900/50 border border-slate-800">
+                            <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+                                <span class="font-bold text-slate-300">Ván #${item.roundNumber}</span>
+                                <span>${new Date(item.timestamp).toLocaleTimeString('vi-VN', {hour:'2-digit', minute:'2-digit'})}</span>
+                            </div>
+                            <div>${tags}</div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        function renderCustomRoundPlayers() {
+            const container = document.getElementById('custom-round-players-list');
+            if (customState.players.length === 0) {
+                container.innerHTML = '<div class="text-center py-5 bg-slate-900/40 rounded-xl border border-dashed border-slate-800 text-xs text-slate-500">Thêm người chơi ở khung trên để bắt đầu nhập điểm</div>';
+                return;
+            }
+
+            const presets = [5, 10, 20, 50, 100];
+
+            container.innerHTML = customState.players.map(p => {
+                const inp = customState.currentInputs[p.id] || { status: 'tie', amount: 0 };
+                const isTie = inp.status === 'tie';
+                const isWin = inp.status === 'win';
+                const isLose = inp.status === 'lose';
+
+                const amountSection = isTie ? '' : `
+                    <div class="pt-2 space-y-2 border-t border-slate-800/80">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-semibold ${isWin ? 'text-emerald-400' : 'text-rose-400'}">
+                                ${isWin ? '+ Số tiền Ăn:' : '- Số tiền Thua:'}
+                            </span>
+                            <input type="number" inputmode="numeric" value="${inp.amount || ''}" placeholder="0"
+                                oninput="setCustomPlayerAmount('${p.id}', this.value)"
+                                class="w-full bg-slate-950 border ${isWin ? 'border-emerald-500/40 text-emerald-300' : 'border-rose-500/40 text-rose-300'} rounded-lg px-3 py-1.5 text-sm font-mono font-bold text-right focus:outline-none">
+                            <span class="text-xs text-slate-400 font-semibold">k</span>
+                        </div>
+                        <div class="grid grid-cols-5 gap-1">
+                            ${presets.map(val => `
+                                <button type="button" onclick="applyQuickCustomAmount('${p.id}', ${val})"
+                                    class="btn-press py-1.5 rounded-lg text-[11px] font-bold border transition ${
+                                        inp.amount === val 
+                                            ? (isWin ? 'bg-emerald-600 text-white border-emerald-400' : 'bg-rose-600 text-white border-rose-400')
+                                            : 'bg-slate-800/90 hover:bg-slate-700 text-slate-300 border-slate-700'
+                                    }">
+                                    ${val}k
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+
+                return `
+                    <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-sm font-bold text-white truncate">${p.name}</span>
+                            <div class="grid grid-cols-3 gap-1 shrink-0 w-44">
+                                <button type="button" onclick="setCustomPlayerStatus('${p.id}', 'win')"
+                                    class="py-1.5 rounded-lg text-xs font-bold border transition ${isWin ? 'bg-emerald-600 text-white border-emerald-400' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                                    Ăn
+                                </button>
+                                <button type="button" onclick="setCustomPlayerStatus('${p.id}', 'tie')"
+                                    class="py-1.5 rounded-lg text-xs font-bold border transition ${isTie ? 'bg-slate-600 text-white border-slate-300' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                                    Huề
+                                </button>
+                                <button type="button" onclick="setCustomPlayerStatus('${p.id}', 'lose')"
+                                    class="py-1.5 rounded-lg text-xs font-bold border transition ${isLose ? 'bg-rose-600 text-white border-rose-400' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                                    Thua
+                                </button>
+                            </div>
+                        </div>
+                        ${amountSection}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // TÍNH TỔNG SỐ DƯ TỪ HISTORY (CHẾ ĐỘ CÁI / CON)
         // ==========================================
         function normalizeHistoryList(rawHistory) {
             if (!rawHistory) return [];
@@ -489,9 +1049,9 @@
         function computeBalancesFromHistory(roomData) {
             const historyList = normalizeHistoryList(roomData?.history);
             const playersMap = roomData?.players || {};
-            const balancesByCode = {}; // Tổng lời/lỗ ròng của từng người (bao gồm cả lúc làm Cái lẫn lúc làm Con)
+            const balancesByCode = {};
             const namesByCode = {};
-            const playedCodes = new Set(); // Tập hợp mã những người đã từng chơi ít nhất 1 ván (làm Cái hoặc làm Con)
+            const playedCodes = new Set();
 
             Object.values(playersMap).forEach(p => {
                 if (p && p.code) {
@@ -500,14 +1060,12 @@
                 }
             });
 
-            // Mặc định người tạo phòng ban đầu đã giữ vai trò trong phòng
             if (roomData?.dealerCode) {
                 playedCodes.add(roomData.dealerCode);
             }
 
             historyList.forEach(round => {
                 const results = round?.results || {};
-                // Xác định ai là Cái ở ván này (nếu dữ liệu cũ chưa có round.dealerCode thì fallback về roomData.dealerCode)
                 const roundDealerCode = round.dealerCode || roomData?.dealerCode;
                 if (roundDealerCode) {
                     playedCodes.add(roundDealerCode);
@@ -531,7 +1089,7 @@
 
                     const netVal = Number(res.net) || 0;
                     balancesByCode[pCode] += netVal;
-                    roundDealerNet -= netVal; // Nhà Con ăn thì Cái của ván đó trừ, Nhà Con thua thì Cái của ván đó cộng
+                    roundDealerNet -= netVal;
                 });
 
                 if (roundDealerCode) {
@@ -557,7 +1115,7 @@
         }
 
         // ==========================================
-        // 3. TÍNH NĂNG ĐỔI CÁI (CHUYỂN QUYỀN LÀM CÁI)
+        // ĐỔI CÁI
         // ==========================================
         window.openChangeDealerModal = function() {
             const data = state.roomData;
@@ -615,7 +1173,6 @@
             try {
                 const updates = {};
                 updates[`rooms/${state.roomCode}/dealerCode`] = newDealerCode;
-                // Nếu người làm Cái mới đang đặt cược dở ở ván hiện tại thì xóa cược đó đi
                 updates[`rooms/${state.roomCode}/currentRound/bets/${newDealerCode}`] = null;
 
                 await update(ref(db), updates);
@@ -628,7 +1185,7 @@
         };
 
         // ==========================================
-        // 2. TÍNH NĂNG SỬA DỮ LIỆU VÁN GẦN NHẤT
+        // SỬA DỮ LIỆU VÁN GẦN NHẤT (CHẾ ĐỘ CÁI / CON)
         // ==========================================
         window.openEditLastRoundModal = function() {
             const data = state.roomData;
@@ -770,7 +1327,6 @@
 
                 const newHistoryList = [updatedLastRound, ...historyList.slice(1)];
 
-                // Tính lại balance từ history mới để đồng bộ lên node players
                 const simulatedData = { ...data, history: newHistoryList };
                 const { balancesByCode } = computeBalancesFromHistory(simulatedData);
 
@@ -853,7 +1409,7 @@
         };
 
         // ==========================================
-        // CHUYỂN TAB SẢNH CHỜ
+        // CHUYỂN TAB SẢNH CHỜ (CHẾ ĐỘ CÁI / CON)
         // ==========================================
         window.switchLobbyTab = function(tab) {
             state.lobbyTab = tab;
@@ -886,7 +1442,9 @@
 
             listenLobbyRooms();
 
+            // Nếu link có ?room=XXXX -> vào thẳng luồng Cái/Con
             if (roomParam) {
+                selectAppMode('dealer');
                 document.getElementById('join-room-code').value = roomParam;
                 document.getElementById('rejoin-room-code').value = roomParam;
 
@@ -909,7 +1467,8 @@
                     showToast(`Nhập tên của bạn để vào phòng #${roomParam}`);
                 }
             } else {
-                switchLobbyTab('join');
+                // Mặc định hiển thị màn hình chọn 2 chế độ: 1) Cái / Con  2) Tùy Chọn
+                goBackToModeSelect();
             }
         });
 
@@ -1020,7 +1579,7 @@
         };
 
         // ==========================================
-        // 1. TẠO PHÒNG MỚI / VÀO BÀN
+        // TẠO PHÒNG MỚI / VÀO BÀN (CHẾ ĐỘ CÁI / CON)
         // ==========================================
         window.createNewRoom = async function() {
             const name = document.getElementById('create-dealer-name').value.trim();
@@ -1132,9 +1691,6 @@
             }
         };
 
-        // ==========================================
-        // 2. VÀO LẠI BẰNG MÃ CODE HOẶC TÊN
-        // ==========================================
         window.rejoinWithCodeOrName = async function() {
             const roomCode = document.getElementById('rejoin-room-code').value.trim().toUpperCase();
             const identifier = document.getElementById('rejoin-identifier').value.trim();
@@ -1198,7 +1754,10 @@
                 window.history.replaceState({}, '', newUrl);
             }
 
+            document.getElementById('mode-select-screen').classList.add('hidden');
             document.getElementById('lobby-screen').classList.add('hidden');
+            document.getElementById('custom-mode-screen').classList.add('hidden');
+            document.getElementById('btn-back-home').classList.add('hidden');
             document.getElementById('game-screen').classList.remove('hidden');
             document.getElementById('btn-leave-room').classList.remove('hidden');
 
@@ -1261,7 +1820,7 @@
 
             document.getElementById('game-screen').classList.add('hidden');
             document.getElementById('btn-leave-room').classList.add('hidden');
-            document.getElementById('lobby-screen').classList.remove('hidden');
+            selectAppMode('dealer');
             switchLobbyTab('join');
         };
 
@@ -1429,7 +1988,7 @@
 
                 const newHistoryEntry = {
                     roundNumber: data.currentRound.roundNumber,
-                    dealerCode: data.dealerCode, // Lưu lại Cái của đúng ván này để hỗ trợ Đổi Cái
+                    dealerCode: data.dealerCode,
                     dealerName: data.players?.[data.dealerCode]?.name || 'Nhà Cái',
                     timestamp: Date.now(),
                     results: roundResults
@@ -1438,7 +1997,6 @@
                 const oldHistory = normalizeHistoryList(data.history);
                 const newHistoryList = [newHistoryEntry, ...oldHistory];
 
-                // Tính lại toàn bộ balance từ history mới
                 const simulatedData = { ...data, history: newHistoryList };
                 const { balancesByCode } = computeBalancesFromHistory(simulatedData);
                 Object.entries(balancesByCode).forEach(([pCode, bal]) => {
@@ -1462,7 +2020,6 @@
             }
         };
 
-        // 1. CHỈ CHO PHÉP XÓA MEMBER CHƯA CHƠI VÁN NÀO
         window.removePlayer = async function(targetPlayerCode) {
             if (state.isSpectator) return;
             const { playedCodes } = computeBalancesFromHistory(state.roomData);
@@ -1544,7 +2101,7 @@
         };
 
         // ==========================================
-        // RENDER GIAO DIỆN
+        // RENDER GIAO DIỆN (CHẾ ĐỘ CÁI / CON)
         // ==========================================
         function renderGameScreen() {
             const data = state.roomData;
@@ -1562,7 +2119,6 @@
             document.getElementById('display-round-num').textContent = data.currentRound?.roundNumber || 1;
             document.getElementById('current-round-title').textContent = data.currentRound?.roundNumber || 1;
 
-            // Hiển thị nút Đổi Cái cho Nhà Cái hiện tại khi bàn đang mở
             const btnChangeDealer = document.getElementById('btn-open-change-dealer');
             if (isDealer && !isEnded) {
                 btnChangeDealer.classList.remove('hidden');
@@ -1652,7 +2208,6 @@
             const { balancesByCode, namesByCode, historyList, playedCodes } = computeBalancesFromHistory(data);
             document.getElementById('scoreboard-rounds-count').textContent = historyList.length;
 
-            // Hiển thị tất cả thành viên (trừ Cái hiện tại)
             const allNonDealerCodes = Array.from(new Set([
                 ...Object.keys(playersMap),
                 ...Object.keys(balancesByCode)
@@ -1679,7 +2234,6 @@
                         colorClass = 'text-rose-400 font-bold';
                     }
 
-                    // CHỈ hiển thị nút xóa nếu người đó CHƯA chơi ván nào (!hasPlayed)
                     const deleteBtn = (isDealer && pObj && !hasPlayed)
                         ? `<button onclick="removePlayer('${pCode}')" class="ml-2 text-slate-400 hover:text-rose-400 text-xs px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60" title="Xóa thành viên chưa chơi">✕</button>` 
                         : '';
@@ -1706,7 +2260,6 @@
                 }).join('');
             }
 
-            // Tổng số dư của Nhà Cái hiện tại (tính từ lịch sử, bao gồm cả các ván trước đó nếu họ từng làm Con)
             const currentDealerName = playersMap[data.dealerCode]?.name || namesByCode[data.dealerCode] || 'Cái';
             const dealerTotal = balancesByCode[data.dealerCode] || 0;
 
@@ -1911,7 +2464,6 @@
                     </span>`;
                 }).join('');
 
-                // 2. NÚT EDIT CHO VÁN GẦN NHẤT (idx === 0) DÀNH CHO NHÀ CÁI
                 const editBtn = (idx === 0 && isDealer && !isEnded)
                     ? `<button onclick="openEditLastRoundModal()" class="ml-2 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 text-[10px] font-semibold px-2 py-0.5 rounded transition">
                            ✏️ Edit
