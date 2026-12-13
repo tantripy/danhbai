@@ -44,69 +44,81 @@
         </button>
     </header>
 
-    <!-- MÀN HÌNH 1: SẢNH CHỜ -->
+    <!-- MÀN HÌNH 1: SẢNH CHỜ (TINH GỌN 3 TAB RÕ RÀNG) -->
     <main id="lobby-screen" class="w-full max-w-md space-y-4">
-        <div class="glass-card rounded-2xl p-5 space-y-4">
+        <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
             
-            <!-- Chuyển đổi chế độ: Tạo Mới vs Đã có sẵn -->
-            <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-950/80 rounded-xl border border-slate-800">
-                <button type="button" id="tab-mode-new" onclick="switchAuthMode('new')" 
-                    class="py-2 rounded-lg text-xs font-bold transition bg-emerald-600 text-white shadow">
-                    ✨ Tạo Mới
+            <!-- Thanh điều hướng 3 mục rõ nghĩa -->
+            <div class="grid grid-cols-3 gap-1 p-1 bg-slate-950/90 rounded-xl border border-slate-800">
+                <button type="button" id="tab-join" onclick="switchLobbyTab('join')" 
+                    class="py-2.5 px-1 rounded-lg text-xs font-bold transition bg-blue-600 text-white shadow">
+                    🎮 Vào Bàn
                 </button>
-                <button type="button" id="tab-mode-existing" onclick="switchAuthMode('existing')" 
-                    class="py-2 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white">
-                    🔑 Đã có sẵn (Mã Code)
+                <button type="button" id="tab-create" onclick="switchLobbyTab('create')" 
+                    class="py-2.5 px-1 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white">
+                    👑 Tạo Bàn
+                </button>
+                <button type="button" id="tab-rejoin" onclick="switchLobbyTab('rejoin')" 
+                    class="py-2.5 px-1 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white">
+                    🔑 Vào Lại
                 </button>
             </div>
 
-            <!-- KHU VỰC NHẬP THÔNG TIN CHẾ ĐỘ: TẠO MỚI -->
-            <div id="panel-mode-new" class="space-y-4">
+            <!-- TAB 1: VÀO BÀN (Dành cho Nhà Con tham gia mới) -->
+            <div id="panel-join" class="space-y-3.5">
                 <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Tên hiển thị của bạn</label>
-                    <input type="text" id="new-player-name" placeholder="Nhập tên (VD: Trí, Nam, Lan...)" 
+                    <label class="block text-xs font-medium text-slate-300 mb-1.5">1. Mã phòng</label>
+                    <input type="text" id="join-room-code" maxlength="6" placeholder="Nhập 4 số (VD: 8492)" 
+                        class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-base text-center font-mono font-bold uppercase tracking-widest text-emerald-400 placeholder-slate-600 focus:outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1.5">2. Tên của bạn</label>
+                    <input type="text" id="join-player-name" placeholder="Nhập tên (VD: Nam, Lan...)" 
+                        class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                </div>
+                <button onclick="joinAsNewPlayer()" id="btn-join-new"
+                    class="w-full btn-press bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl shadow-lg shadow-blue-900/30 transition text-sm">
+                    Vào Chơi Ngay →
+                </button>
+                <p class="text-[11px] text-slate-400 text-center">Vào xong bạn sẽ nhận 1 <span class="text-amber-400 font-medium">Mã 4 ký tự</span> để dùng nếu lỡ thoát ra.</p>
+            </div>
+
+            <!-- TAB 2: TẠO BÀN MỚI (Dành riêng cho Nhà Cái) -->
+            <div id="panel-create" class="hidden space-y-3.5">
+                <div class="bg-emerald-950/30 border border-emerald-500/20 rounded-xl p-3 text-xs text-emerald-200/90">
+                    Bạn sẽ là <strong>Nhà Cái</strong> của bàn này, có quyền chấm Thắng/Thua và chốt sổ cuối buổi.
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1.5">Tên Nhà Cái</label>
+                    <input type="text" id="create-dealer-name" placeholder="Nhập tên của bạn (VD: Trí)" 
                         class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
-                    <p class="text-[11px] text-slate-400 mt-1.5">Hệ thống sẽ cấp cho bạn 1 <strong class="text-emerald-400">Mã Code cá nhân</strong> để dùng khi thoát ra vào lại.</p>
                 </div>
-
-                <div class="pt-2 border-t border-slate-800 space-y-3">
-                    <button onclick="createNewRoom()" id="btn-create-room"
-                        class="w-full btn-press bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3 rounded-xl shadow-lg shadow-emerald-900/30 transition flex items-center justify-center gap-2 text-sm">
-                        <span>👑 Tạo Phòng Mới (Làm Cái)</span>
-                    </button>
-
-                    <div class="relative flex py-1 items-center">
-                        <div class="flex-grow border-t border-slate-800"></div>
-                        <span class="flex-shrink mx-3 text-[11px] text-slate-500">HOẶC VÀO PHÒNG BẠN BÈ</span>
-                        <div class="flex-grow border-t border-slate-800"></div>
-                    </div>
-
-                    <div class="flex gap-2">
-                        <input type="text" id="new-join-room-code" maxlength="6" placeholder="Mã phòng (VD: 8492)" 
-                            class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-center font-mono uppercase tracking-widest text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
-                        <button onclick="joinAsNewPlayer()" id="btn-join-new"
-                            class="btn-press bg-blue-600 hover:bg-blue-500 text-white font-semibold px-5 py-2.5 rounded-xl whitespace-nowrap text-sm transition">
-                            Vào Chơi
-                        </button>
-                    </div>
-                </div>
+                <button onclick="createNewRoom()" id="btn-create-room"
+                    class="w-full btn-press bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl shadow-lg shadow-emerald-900/30 transition text-sm">
+                    👑 Tạo Phòng & Lấy Mã Chia Sẻ
+                </button>
             </div>
 
-            <!-- KHU VỰC NHẬP THÔNG TIN CHẾ ĐỘ: ĐÃ CÓ SẴN -->
-            <div id="panel-mode-existing" class="hidden space-y-3.5">
-                <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Mã phòng</label>
-                    <input type="text" id="existing-room-code" maxlength="6" placeholder="Nhập mã phòng (VD: 8492)" 
-                        class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-center font-mono uppercase tracking-widest text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+            <!-- TAB 3: VÀO LẠI BẰNG MÃ CÁ NHÂN (Khi thoát ra muốn vào đúng chỗ cũ) -->
+            <div id="panel-rejoin" class="hidden space-y-3.5">
+                <div class="bg-amber-950/30 border border-amber-500/20 rounded-xl p-3 text-xs text-amber-200/90">
+                    Dùng khi bạn đã có mặt trong bàn nhưng lỡ thoát ra. Nhập <strong>Mã cá nhân</strong> để giữ nguyên tiền cũ.
                 </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Mã Code cá nhân của bạn (thay cho tên)</label>
-                    <input type="text" id="existing-player-code" maxlength="6" placeholder="Nhập mã 4 ký tự (VD: A7K9)" 
-                        class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-center font-mono uppercase tracking-widest text-amber-400 placeholder-slate-500 focus:outline-none focus:border-amber-500">
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1.5">Mã phòng</label>
+                        <input type="text" id="rejoin-room-code" maxlength="6" placeholder="VD: 8492" 
+                            class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-center font-mono font-bold uppercase tracking-widest text-white placeholder-slate-600 focus:outline-none focus:border-amber-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1.5">Mã cá nhân</label>
+                        <input type="text" id="rejoin-player-code" maxlength="6" placeholder="VD: A7K9" 
+                            class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-center font-mono font-bold uppercase tracking-widest text-amber-400 placeholder-slate-600 focus:outline-none focus:border-amber-500">
+                    </div>
                 </div>
                 <button onclick="rejoinWithCode()" id="btn-rejoin-code"
-                    class="w-full btn-press bg-blue-600 hover:bg-blue-500 text-white font-semibold py-3 rounded-xl shadow-lg shadow-blue-900/30 transition text-sm">
-                    🚀 Vào Lại Đúng Vị Trí Cũ
+                    class="w-full btn-press bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-3 rounded-xl shadow-lg shadow-amber-900/20 transition text-sm">
+                    🚀 Quay Lại Đúng Vị Trí Cũ
                 </button>
             </div>
         </div>
@@ -115,7 +127,7 @@
         <div class="glass-card rounded-2xl p-4">
             <div class="flex items-center justify-between mb-3">
                 <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Phòng đang mở</h2>
-                <span class="text-[11px] text-slate-500">Xem / Chọn / Xóa</span>
+                <span class="text-[11px] text-slate-500">Bấm phòng để điền mã</span>
             </div>
             <div id="recent-rooms-list" class="space-y-2 text-sm">
                 <p class="text-xs text-slate-500 text-center py-3">Đang tải danh sách phòng...</p>
@@ -178,9 +190,7 @@
                 <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Tổng Kết Nợ / Ăn (So với Cái)</h2>
                 <span id="room-status-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-medium">Đang chơi</span>
             </div>
-            <div id="scoreboard-list" class="space-y-2">
-                <!-- Render danh sách người chơi & tổng tiền -->
-            </div>
+            <div id="scoreboard-list" class="space-y-2"></div>
             <div class="mt-3 pt-2.5 border-t border-slate-800 flex justify-between items-center text-xs">
                 <span class="text-slate-400">Tổng sổ Nhà Cái:</span>
                 <span id="dealer-net-total" class="font-bold text-sm text-white">0k</span>
@@ -235,9 +245,7 @@
                     <span class="text-xs font-medium text-slate-400">Danh sách đặt cược ván này:</span>
                     <span id="dealer-instruction" class="hidden text-[11px] text-amber-400">Chọn Ăn/Thua/Huề (kèm X2 nếu có)</span>
                 </div>
-                <div id="current-bets-list" class="space-y-2">
-                    <!-- Render từng người đặt cược -->
-                </div>
+                <div id="current-bets-list" class="space-y-2"></div>
             </div>
 
             <!-- Nút điều khiển của NHÀ CÁI -->
@@ -333,7 +341,7 @@
         // TRẠNG THÁI ỨNG DỤNG
         // ==========================================
         let state = {
-            authMode: 'new', // 'new' | 'existing'
+            lobbyTab: 'join', // 'join' | 'create' | 'rejoin'
             roomCode: '',
             myPlayerCode: '',
             isSpectator: false,
@@ -392,6 +400,28 @@
         };
 
         // ==========================================
+        // CHUYỂN TAB SẢNH CHỜ (3 TAB ĐƠN GIẢN)
+        // ==========================================
+        window.switchLobbyTab = function(tab) {
+            state.lobbyTab = tab;
+            const tabs = {
+                join: { btn: document.getElementById('tab-join'), panel: document.getElementById('panel-join'), activeClass: 'bg-blue-600 text-white shadow' },
+                create: { btn: document.getElementById('tab-create'), panel: document.getElementById('panel-create'), activeClass: 'bg-emerald-600 text-white shadow' },
+                rejoin: { btn: document.getElementById('tab-rejoin'), panel: document.getElementById('panel-rejoin'), activeClass: 'bg-amber-500 text-slate-950 shadow' }
+            };
+
+            Object.entries(tabs).forEach(([key, item]) => {
+                if (key === tab) {
+                    item.btn.className = `py-2.5 px-1 rounded-lg text-xs font-bold transition ${item.activeClass}`;
+                    item.panel.classList.remove('hidden');
+                } else {
+                    item.btn.className = 'py-2.5 px-1 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white';
+                    item.panel.classList.add('hidden');
+                }
+            });
+        };
+
+        // ==========================================
         // KHỞI TẠO & KIỂM SOÁT PHIÊN
         // ==========================================
         window.addEventListener('DOMContentLoaded', async () => {
@@ -404,8 +434,8 @@
             listenLobbyRooms();
 
             if (roomParam) {
-                document.getElementById('new-join-room-code').value = roomParam;
-                document.getElementById('existing-room-code').value = roomParam;
+                document.getElementById('join-room-code').value = roomParam;
+                document.getElementById('rejoin-room-code').value = roomParam;
 
                 if (modeParam === 'view') {
                     await viewRoomReadOnly(roomParam);
@@ -413,40 +443,22 @@
                 }
 
                 if (savedRoom === roomParam && savedPlayerCode) {
-                    document.getElementById('existing-player-code').value = savedPlayerCode;
+                    document.getElementById('rejoin-player-code').value = savedPlayerCode;
                     const ok = await attemptRejoin(roomParam, savedPlayerCode, true);
                     if (!ok) {
                         localStorage.removeItem('fb_last_room');
                         localStorage.removeItem('fb_last_player_code');
-                        switchAuthMode('new');
-                        showToast(`Nhập tên để tham gia phòng #${roomParam}`);
+                        switchLobbyTab('join');
+                        showToast(`Nhập tên để vào phòng #${roomParam}`);
                     }
                 } else {
-                    switchAuthMode('new');
-                    showToast(`Nhập tên để tham gia phòng #${roomParam}`);
+                    switchLobbyTab('join');
+                    showToast(`Nhập tên của bạn để vào phòng #${roomParam}`);
                 }
+            } else {
+                switchLobbyTab('join');
             }
         });
-
-        window.switchAuthMode = function(mode) {
-            state.authMode = mode;
-            const tabNew = document.getElementById('tab-mode-new');
-            const tabEx = document.getElementById('tab-mode-existing');
-            const panelNew = document.getElementById('panel-mode-new');
-            const panelEx = document.getElementById('panel-mode-existing');
-
-            if (mode === 'new') {
-                tabNew.className = 'py-2 rounded-lg text-xs font-bold transition bg-emerald-600 text-white shadow';
-                tabEx.className = 'py-2 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white';
-                panelNew.classList.remove('hidden');
-                panelEx.classList.add('hidden');
-            } else {
-                tabEx.className = 'py-2 rounded-lg text-xs font-bold transition bg-blue-600 text-white shadow';
-                tabNew.className = 'py-2 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white';
-                panelEx.classList.remove('hidden');
-                panelNew.classList.add('hidden');
-            }
-        };
 
         // ==========================================
         // DANH SÁCH PHÒNG Ở SẢNH (XEM / CHỌN / XÓA)
@@ -457,7 +469,7 @@
                 const container = document.getElementById('recent-rooms-list');
                 const val = snapshot.val();
                 if (!val) {
-                    container.innerHTML = '<p class="text-xs text-slate-500 text-center py-3">Chưa có phòng nào. Hãy bấm Tạo Phòng Mới!</p>';
+                    container.innerHTML = '<p class="text-xs text-slate-500 text-center py-3">Chưa có phòng nào. Chuyển qua tab "👑 Tạo Bàn" để mở sòng!</p>';
                     return;
                 }
 
@@ -546,19 +558,22 @@
         };
 
         window.fillRoomCodeFromLobby = function(code) {
-            document.getElementById('new-join-room-code').value = code;
-            document.getElementById('existing-room-code').value = code;
-            showToast(`Đã điền mã phòng #${code}`);
+            document.getElementById('join-room-code').value = code;
+            document.getElementById('rejoin-room-code').value = code;
+            if (state.lobbyTab === 'create') {
+                switchLobbyTab('join');
+            }
+            showToast(`Đã chọn phòng #${code}`);
         };
 
         // ==========================================
         // 1. TẠO PHÒNG MỚI / VÀO MỚI
         // ==========================================
         window.createNewRoom = async function() {
-            const name = document.getElementById('new-player-name').value.trim();
+            const name = document.getElementById('create-dealer-name').value.trim();
             if (!name) {
-                showToast('Vui lòng nhập tên hiển thị của bạn!');
-                document.getElementById('new-player-name').focus();
+                showToast('Vui lòng nhập tên Nhà Cái!');
+                document.getElementById('create-dealer-name').focus();
                 return;
             }
 
@@ -598,22 +613,22 @@
                 showToast('Lỗi tạo phòng: ' + err.message);
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = '<span>👑 Tạo Phòng Mới (Làm Cái)</span>';
+                btn.textContent = '👑 Tạo Phòng & Lấy Mã Chia Sẻ';
             }
         };
 
         window.joinAsNewPlayer = async function() {
-            const name = document.getElementById('new-player-name').value.trim();
-            const roomCode = document.getElementById('new-join-room-code').value.trim().toUpperCase();
+            const roomCode = document.getElementById('join-room-code').value.trim().toUpperCase();
+            const name = document.getElementById('join-player-name').value.trim();
 
-            if (!name) {
-                showToast('Vui lòng nhập tên hiển thị của bạn!');
-                document.getElementById('new-player-name').focus();
-                return;
-            }
             if (!roomCode) {
                 showToast('Vui lòng nhập mã phòng!');
-                document.getElementById('new-join-room-code').focus();
+                document.getElementById('join-room-code').focus();
+                return;
+            }
+            if (!name) {
+                showToast('Vui lòng nhập tên của bạn!');
+                document.getElementById('join-player-name').focus();
                 return;
             }
 
@@ -654,19 +669,19 @@
                 showToast('Lỗi khi vào phòng: ' + err.message);
             } finally {
                 btn.disabled = false;
-                btn.textContent = 'Vào Chơi';
+                btn.textContent = 'Vào Chơi Ngay →';
             }
         };
 
         // ==========================================
-        // 2. ĐÃ CÓ SẴN: NHẬP MÃ CODE ĐỂ VÀO LẠI ĐÚNG NGƯỜI
+        // 2. VÀO LẠI BẰNG MÃ CODE
         // ==========================================
         window.rejoinWithCode = async function() {
-            const roomCode = document.getElementById('existing-room-code').value.trim().toUpperCase();
-            const playerCode = document.getElementById('existing-player-code').value.trim().toUpperCase();
+            const roomCode = document.getElementById('rejoin-room-code').value.trim().toUpperCase();
+            const playerCode = document.getElementById('rejoin-player-code').value.trim().toUpperCase();
 
             if (!roomCode || !playerCode) {
-                showToast('Vui lòng nhập đủ Mã phòng và Mã Code cá nhân!');
+                showToast('Vui lòng nhập đủ Mã phòng và Mã cá nhân!');
                 return;
             }
 
@@ -678,7 +693,7 @@
                 await attemptRejoin(roomCode, playerCode, false);
             } finally {
                 btn.disabled = false;
-                btn.textContent = '🚀 Vào Lại Đúng Vị Trí Cũ';
+                btn.textContent = '🚀 Quay Lại Đúng Vị Trí Cũ';
             }
         };
 
@@ -745,7 +760,6 @@
                 state.roomData = data;
                 renderGameScreen();
 
-                // Nếu modal zoom đang mở, tự động cập nhật số tiền real-time bên trong modal
                 if (!document.getElementById('bet-zoom-modal').classList.contains('hidden')) {
                     openBetZoomModal();
                 }
@@ -768,8 +782,8 @@
             localStorage.removeItem('fb_last_player_code');
 
             if (state.roomCode && state.myPlayerCode && !state.isSpectator) {
-                document.getElementById('existing-room-code').value = state.roomCode;
-                document.getElementById('existing-player-code').value = state.myPlayerCode;
+                document.getElementById('rejoin-room-code').value = state.roomCode;
+                document.getElementById('rejoin-player-code').value = state.myPlayerCode;
             }
 
             state.roomCode = '';
@@ -783,6 +797,7 @@
             document.getElementById('game-screen').classList.add('hidden');
             document.getElementById('btn-leave-room').classList.add('hidden');
             document.getElementById('lobby-screen').classList.remove('hidden');
+            switchLobbyTab('join');
         };
 
         window.changeMyDisplayName = async function() {
@@ -1206,13 +1221,11 @@
                 const isTie = cur.result === 'tie';
                 const isMe = !isSpectator && (pCode === state.myPlayerCode);
 
-                // Giao diện cho Nhà Con và Chế độ Xem
                 if (!isDealer) {
                     const codeTag = isSpectator 
                         ? `<span class="text-[10px] font-mono text-amber-300/90 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded ml-1.5">${pCode}</span>` 
                         : '';
                     
-                    // Nút icon Zoom chỉ hiển thị ở dòng tiền cược của chính cá nhân đang dùng
                     const zoomBtn = isMe 
                         ? `<button type="button" onclick="openBetZoomModal()" class="ml-2 btn-press bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 p-1.5 rounded-lg flex items-center justify-center" title="Phóng to số tiền">
                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
