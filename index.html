@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sòng Bài Nhóm - Đặt Cược & Chốt Sổ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .glass-card {
+            background: rgba(30, 41, 59, 0.75);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .btn-press:active {
+            transform: scale(0.97);
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-3 sm:p-6">
+
+    <!-- Header & Sync Status -->
+    <header class="w-full max-w-md flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+            <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-lg">
+                ♠
+            </div>
+            <div>
+                <h1 class="font-bold text-base tracking-tight text-white">Sòng Bài Nhóm</h1>
+                <p class="text-[11px] text-slate-400" id="sync-status">Đang kết nối máy chủ...</p>
+            </div>
+        </div>
+        <button id="btn-leave-room" onclick="leaveRoom()" class="hidden text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg border border-slate-700 transition">
+            Đổi phòng
+        </button>
+    </header>
+
+    <!-- MÀN HÌNH 1: SẢNH CHỜ (TẠO HOẶC VÀO PHÒNG) -->
+    <main id="lobby-screen" class="w-full max-w-md space-y-4">
+        <div class="glass-card rounded-2xl p-5 space-y-4">
+            <div>
+                <label class="block text-xs font-medium text-slate-400 mb-1.5">Tên của bạn</label>
+                <input type="text" id="player-name-input" placeholder="Nhập tên (VD: Trí, Nam, Lan...)" 
+                    class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+            </div>
+
+            <div class="pt-2 border-t border-slate-800 space-y-3">
+                <button onclick="createRoom()" id="btn-create-room"
+                    class="w-full btn-press bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3 rounded-xl shadow-lg shadow-emerald-900/30 transition flex items-center justify-center gap-2 text-sm">
+                    <span>👑 Tạo Phòng Mới (Làm Cái)</span>
+                </button>
+
+                <div class="relative flex py-1 items-center">
+                    <div class="flex-grow border-t border-slate-800"></div>
+                    <span class="flex-shrink mx-3 text-xs text-slate-500">HOẶC VÀO PHÒNG CÓ SẴN</span>
+                    <div class="flex-grow border-t border-slate-800"></div>
+                </div>
+
+                <div class="flex gap-2">
+                    <input type="text" id="room-code-input" maxlength="6" placeholder="Mã phòng (VD: 8492)" 
+                        class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-center font-mono uppercase tracking-widest text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                    <button onclick="joinRoom()" id="btn-join-room"
+                        class="btn-press bg-blue-600 hover:bg-blue-500 text-white font-semibold px-5 py-2.5 rounded-xl whitespace-nowrap text-sm transition">
+                        Vào Chơi
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Danh sách phòng gần đây -->
+        <div class="glass-card rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Phòng đang hoạt động</h2>
+                <button onclick="fetchRoomsList()" class="text-xs text-emerald-400 hover:underline">Làm mới</button>
+            </div>
+            <div id="recent-rooms-list" class="space-y-2 text-sm">
+                <p class="text-xs text-slate-500 text-center py-3">Đang tải danh sách phòng...</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- MÀN HÌNH 2: BÀN CHƠI CHÍNH -->
+    <main id="game-screen" class="hidden w-full max-w-md space-y-4 pb-12">
+        
+        <!-- Thông tin phòng & Chia sẻ link -->
+        <div class="glass-card rounded-2xl p-4 flex items-center justify-between">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-slate-400">Mã phòng:</span>
+                    <span id="display-room-code" class="font-mono font-bold text-lg text-emerald-400 tracking-wider">----</span>
+                </div>
+                <p class="text-xs text-slate-400 mt-0.5">
+                    Cái: <strong id="display-dealer-name" class="text-white">---</strong> • 
+                    Ván thứ <strong id="display-round-num" class="text-amber-400">1</strong>
+                </p>
+            </div>
+            <div class="flex flex-col items-end gap-1.5">
+                <button onclick="copyShareLink()" class="btn-press bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-emerald-500/30 text-xs font-medium px-3 py-1.5 rounded-lg flex items-center gap-1.5">
+                    <span>🔗 Copy Link Nhóm</span>
+                </button>
+                <span id="role-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-300">Người chơi</span>
+            </div>
+        </div>
+
+        <!-- Bảng Tổng Sổ (Ai ăn / nợ Cái bao nhiêu) -->
+        <div class="glass-card rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Tổng Kết Nợ / Ăn (So với Cái)</h2>
+                <span id="room-status-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-medium">Đang chơi</span>
+            </div>
+            <div id="scoreboard-list" class="space-y-2">
+                <!-- Render danh sách người chơi & tổng tiền -->
+            </div>
+            <div class="mt-3 pt-2.5 border-t border-slate-800 flex justify-between items-center text-xs">
+                <span class="text-slate-400">Tổng sổ Nhà Cái:</span>
+                <span id="dealer-net-total" class="font-bold text-sm text-white">0k</span>
+            </div>
+        </div>
+
+        <!-- KHU VỰC ĐẶT CƯỢC VÁN HIỆN TẠI -->
+        <div id="active-round-panel" class="glass-card rounded-2xl p-4 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="font-bold text-sm text-white">Ván #<span id="current-round-title">1</span></h3>
+                <span class="text-xs text-slate-400" id="round-bet-summary">Tổng đặt: 0k</span>
+            </div>
+
+            <!-- Giao diện dành cho NHÀ CON (Đặt tiền) -->
+            <div id="player-bet-controls" class="hidden space-y-3 bg-slate-900/60 p-3.5 rounded-xl border border-slate-800">
+                <div class="flex justify-between items-center">
+                    <span class="text-xs text-slate-400">Tiền đặt của bạn:</span>
+                    <span id="my-current-bet" class="font-bold text-base text-amber-400">0k</span>
+                </div>
+                
+                <!-- Nút chọn nhanh mức tiền -->
+                <div class="grid grid-cols-4 gap-1.5">
+                    <button onclick="addBet(5)" class="btn-press bg-slate-800 hover:bg-slate-700 py-2 rounded-lg text-xs font-semibold text-emerald-400 border border-slate-700">+5k</button>
+                    <button onclick="addBet(10)" class="btn-press bg-slate-800 hover:bg-slate-700 py-2 rounded-lg text-xs font-semibold text-emerald-400 border border-slate-700">+10k</button>
+                    <button onclick="addBet(20)" class="btn-press bg-slate-800 hover:bg-slate-700 py-2 rounded-lg text-xs font-semibold text-emerald-400 border border-slate-700">+20k</button>
+                    <button onclick="addBet(50)" class="btn-press bg-slate-800 hover:bg-slate-700 py-2 rounded-lg text-xs font-semibold text-emerald-400 border border-slate-700">+50k</button>
+                </div>
+
+                <!-- Nhập tay & Gửi -->
+                <div class="flex gap-2">
+                    <input type="number" id="custom-bet-input" placeholder="Nhập số tiền (nghìn đồng)" 
+                        class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+                    <button onclick="submitCustomBet()" class="btn-press bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg whitespace-nowrap">
+                        Đặt Cược
+                    </button>
+                    <button onclick="clearMyBet()" class="btn-press bg-rose-950/60 hover:bg-rose-900 text-rose-400 border border-rose-800/50 text-xs px-2.5 py-2 rounded-lg" title="Hủy cược">
+                        ✕
+                    </button>
+                </div>
+            </div>
+
+            <!-- Danh sách cược trong ván này (Cái dùng để chấm Thắng/Thua) -->
+            <div>
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-xs font-medium text-slate-400">Danh sách đặt cược ván này:</span>
+                    <span id="dealer-instruction" class="hidden text-[11px] text-amber-400">Cái bấm chọn Thắng/Thua từng nhà</span>
+                </div>
+                <div id="current-bets-list" class="space-y-2">
+                    <!-- Render từng người đặt cược -->
+                </div>
+            </div>
+
+            <!-- Nút điều khiển của NHÀ CÁI -->
+            <div id="dealer-round-controls" class="hidden pt-3 border-t border-slate-800 space-y-2">
+                <button onclick="settleCurrentRound()" class="w-full btn-press bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2.5 rounded-xl text-sm transition shadow-lg shadow-amber-900/20">
+                    ✓ Chốt Ván Này & Sang Ván Mới
+                </button>
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button onclick="addGuestPlayer()" class="btn-press bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs py-2 rounded-lg border border-slate-700">
+                        + Thêm người hộ
+                    </button>
+                    <button onclick="endGameSession()" class="btn-press bg-rose-600/20 hover:bg-rose-600/30 text-rose-400 border border-rose-500/30 text-xs font-semibold py-2 rounded-lg">
+                        🏁 Kết Thúc Cuộc Chơi
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MÀN HÌNH TỔNG KẾT CUỐI BUỔI (Khi Cái bấm Kết thúc) -->
+        <div id="final-summary-panel" class="hidden glass-card rounded-2xl p-5 border-2 border-amber-500/40 space-y-4">
+            <div class="text-center">
+                <span class="text-2xl">🏆</span>
+                <h2 class="text-lg font-extrabold text-white mt-1">BẢNG CHỐT SỔ CUỐI CÙNG</h2>
+                <p class="text-xs text-slate-400">Tổng cộng <span id="final-total-rounds">0</span> ván đã chơi</p>
+            </div>
+            <div id="final-settlement-list" class="space-y-2.5">
+                <!-- Chi tiết ai trả Cái, Cái trả ai -->
+            </div>
+            <button id="btn-reopen-game" onclick="reopenGame()" class="hidden w-full bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs py-2.5 rounded-xl border border-slate-700">
+                Mở lại bàn để chơi tiếp
+            </button>
+        </div>
+
+        <!-- Lịch sử các ván đã chốt -->
+        <div class="glass-card rounded-2xl p-4">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Lịch sử các ván trước</h3>
+            <div id="rounds-history-list" class="space-y-2 text-xs max-h-60 overflow-y-auto">
+                <p class="text-slate-500 text-center py-2">Chưa có ván nào được chốt.</p>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-800 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-xl border border-slate-700 opacity-0 pointer-events-none transition-opacity duration-200 z-50">
+        Thông báo
+    </div>
+
+    <script>
+        // ==========================================
+        // CẤU HÌNH JSONBIN.IO (DÙNG CHUNG VỚI HỆ THỐNG)
+        // ==========================================
+        const JSONBIN_CONFIG = {
+            MASTER_INDEX_BIN_ID: '6ad0e344ffd5d160536dce6d',
+            X_MASTER_KEY: '$2a$10$mVYJ7ODKwUO9efBO6V.vpeZDrF/5msZj93DXr349y.tvCZFzHPMu.',
+            BASE_URL: 'https://api.jsonbin.io/v3/b'
+        };
+
+        // ==========================================
+        // TRẠNG THÁI ỨNG DỤNG
+        // ==========================================
+        let appState = {
+            myName: localStorage.getItem('card_player_name') || '',
+            roomCode: '',
+            roomBinId: '',
+            roomData: null,
+            pollInterval: null,
+            isSyncing: false,
+            // Lưu tạm kết quả thắng/thua/hòa của từng nhà trong ván hiện tại trước khi Cái bấm Chốt
+            // Format: { "TênNgườiChơi": 1 (Thắng), -1 (Thua), 0 (Hòa), 2 (Thắng x2) }
+            tempOutcomes: {} 
+        };
+
+        // ==========================================
+        // KHỞI TẠO & XỬ LÝ URL PARAMS
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            if (appState.myName) {
+                document.getElementById('player-name-input').value = appState.myName;
+            }
+
+            const urlParams = new URLSearchParams(window.location.search);
+            const roomParam = urlParams.get('room');
+            if (roomParam) {
+                document.getElementById('room-code-input').value = roomParam.toUpperCase();
+                if (appState.myName) {
+                    joinRoom(roomParam.toUpperCase());
+                } else {
+                    showToast('Nhập tên của bạn rồi bấm "Vào Chơi" nhé!');
+                }
+            }
+
+            fetchRoomsList();
+        });
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            setTimeout(() => toast.classList.add('opacity-0'), 2600);
+        }
+
+        function setSyncStatus(text, isError = false) {
+            const el = document.getElementById('sync-status');
+            el.textContent = text;
+            el.className = `text-[11px] ${isError ? 'text-rose-400' : 'text-emerald-400'}`;
+        }
+
+        function formatMoney(amount) {
+            if (amount === 0) return '0k';
+            const sign = amount > 0 ? '+' : '';
+            return `${sign}${amount.toLocaleString('vi-VN')}k`;
+        }
+
+        // ==========================================
+        // API JSONBIN HELPERS
+        // ==========================================
+        async function getBinData(binId) {
+            const res = await fetch(`${JSONBIN_CONFIG.BASE_URL}/${binId}/latest`, {
+                headers: {
+                    'X-Master-Key': JSONBIN_CONFIG.X_MASTER_KEY,
+                    'X-Bin-Meta': 'false'
+                }
+            });
+            if (!res.ok) throw new Error('Không thể tải dữ liệu từ JSONBin');
+            return await res.json();
+        }
+
+        async function updateBinData(binId, data) {
+            const res = await fetch(`${JSONBIN_CONFIG.BASE_URL}/${binId}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Master-Key': JSONBIN_CONFIG.X_MASTER_KEY
+                },
+                body: JSON.stringify(data)
+            });
+            if (!res.ok) throw new Error('Lỗi cập nhật dữ liệu');
+            return await res.json();
+        }
+
+        async function createNewBin(name, initialData) {
+            const res = await fetch(JSONBIN_CONFIG.BASE_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Master-Key': JSONBIN_CONFIG.X_MASTER_KEY,
+                    'X-Bin-Name': name,
+                    'X-Bin-Private': 'true'
+                },
+                body: JSON.stringify(initialData)
+            });
+            if (!res.ok) throw new Error('Không thể tạo phòng mới');
+            const json = await res.json();
+            return json.metadata.id;
+        }
+
+        // ==========================================
+        // QUẢN LÝ INDEX PHÒNG TRONG MASTER BIN
+        // ==========================================
+        async function fetchRoomsList() {
+            try {
+                setSyncStatus('Đang đồng bộ danh sách phòng...');
+                const masterData = await getBinData(JSONBIN_CONFIG.MASTER_INDEX_BIN_ID);
+                const rooms = masterData.card_rooms || {};
+                renderRecentRooms(rooms);
+                setSyncStatus('Sẵn sàng');
+            } catch (err) {
+                console.error(err);
+                setSyncStatus('Lỗi kết nối máy chủ', true);
+            }
+        }
+
+        function renderRecentRooms(roomsObj) {
+            const container = document.getElementById('recent-rooms-list');
+            const entries = Object.entries(roomsObj).sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
+            
+            if (entries.length === 0) {
+                container.innerHTML = '<p class="text-xs text-slate-500 text-center py-3">Chưa có phòng nào. Hãy tạo phòng mới!</p>';
+                return;
+            }
+
+            container.innerHTML = entries.slice(0, 8).map(([code, info]) => {
+                const timeStr = info.createdAt ? new Date(info.createdAt).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'}) : '';
+                return `
+                    <div onclick="quickJoin('${code}')" class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 cursor-pointer transition">
+                        <div>
+                            <span class="font-mono font-bold text-emerald-400 text-sm">#${code}</span>
+                            <span class="text-xs text-slate-300 ml-2">Cái: <strong>${info.dealer}</strong></span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-[11px] text-slate-500">${timeStr}</span>
+                            <span class="text-xs bg-blue-600/20 text-blue-400 px-2 py-0.5 rounded">Vào →</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function quickJoin(code) {
+            document.getElementById('room-code-input').value = code;
+            joinRoom(code);
+        }
+
+        // ==========================================
+        // TẠO PHÒNG & VÀO PHÒNG
+        // ==========================================
+        function validateName() {
+            const nameInput = document.getElementById('player-name-input').value.trim();
+            if (!nameInput) {
+                showToast('Vui lòng nhập tên của bạn trước!');
+                document.getElementById('player-name-input').focus();
+                return null;
+            }
+            appState.myName = nameInput;
+            localStorage.setItem('card_player_name', nameInput);
+            return nameInput;
+        }
+
+        async function createRoom() {
+            const dealerName = validateName();
+            if (!dealerName) return;
+
+            const btn = document.getElementById('btn-create-room');
+            btn.disabled = true;
+            btn.textContent = 'Đang khởi tạo phòng...';
+
+            try {
+                // Tạo mã phòng 4 ký tự số/chữ dễ đọc
+                const code = Math.floor(1000 + Math.random() * 9000).toString();
+                
+                const initialRoomData = {
+                    roomCode: code,
+                    dealer: dealerName,
+                    status: 'playing', // 'playing' | 'ended'
+                    createdAt: Date.now(),
+                    players: [dealerName],
+                    balances: { [dealerName]: 0 }, // Số dư ròng của từng người (Cái không tính ở đây, tính tổng đối ứng)
+                    currentRound: {
+                        roundNumber: 1,
+                        bets: {} // { "Tên": số_tiền }
+                    },
+                    history: [] // Danh sách các ván đã chốt
+                };
+
+                // 1. Tạo Bin riêng cho ván bài này để tránh xung đột dữ liệu
+                const newBinId = await createNewBin(`CardRoom_${code}`, initialRoomData);
+
+                // 2. Lưu mapping vào Master Index Bin (giữ nguyên các dữ liệu khác như travelinfo)
+                const masterData = await getBinData(JSONBIN_CONFIG.MASTER_INDEX_BIN_ID);
+                if (!masterData.card_rooms) masterData.card_rooms = {};
+                
+                // Dọn bớt phòng cũ nếu quá 15 phòng để nhẹ bin
+                const keys = Object.keys(masterData.card_rooms);
+                if (keys.length > 15) {
+                    delete masterData.card_rooms[keys[0]];
+                }
+
+                masterData.card_rooms[code] = {
+                    binId: newBinId,
+                    dealer: dealerName,
+                    createdAt: Date.now()
+                };
+                await updateBinData(JSONBIN_CONFIG.MASTER_INDEX_BIN_ID, masterData);
+
+                // 3. Vào phòng
+                enterRoomState(code, newBinId, initialRoomData);
+                showToast(`Đã tạo phòng #${code}! Hãy copy link gửi nhóm.`);
+            } catch (err) {
+                console.error(err);
+                showToast('Lỗi tạo phòng: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<span>👑 Tạo Phòng Mới (Làm Cái)</span>';
+            }
+        }
+
+        async function joinRoom(codeOverride) {
+            const playerName = validateName();
+            if (!playerName) return;
+
+            const code = (codeOverride || document.getElementById('room-code-input').value).trim().toUpperCase();
+            if (!code) {
+                showToast('Vui lòng nhập mã phòng!');
+                return;
+            }
+
+            const btn = document.getElementById('btn-join-room');
+            btn.disabled = true;
+            btn.textContent = 'Đang vào...';
+
+            try {
+                const masterData = await getBinData(JSONBIN_CONFIG.MASTER_INDEX_BIN_ID);
+                const roomMeta = masterData.card_rooms?.[code];
+
+                if (!roomMeta || !roomMeta.binId) {
+                    showToast(`Không tìm thấy phòng #${code}!`);
+                    return;
+                }
+
+                const roomData = await getBinData(roomMeta.binId);
+
+                // Tự động đăng ký tên người chơi vào danh sách nếu chưa có
+                if (!roomData.players.includes(playerName)) {
+                    roomData.players.push(playerName);
+                    if (roomData.balances[playerName] === undefined) {
+                        roomData.balances[playerName] = 0;
+                    }
+                    await updateBinData(roomMeta.binId, roomData);
+                }
+
+                enterRoomState(code, roomMeta.binId, roomData);
+                showToast(`Đã vào phòng #${code}`);
+            } catch (err) {
+                console.error(err);
+                showToast('Lỗi khi vào phòng: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Vào Chơi';
+            }
+        }
+
+        function enterRoomState(code, binId, roomData) {
+            appState.roomCode = code;
+            appState.roomBinId = binId;
+            appState.roomData = roomData;
+
+            // Cập nhật URL để chia sẻ dễ dàng
+            const newUrl = `${window.location.pathname}?room=${code}`;
+            window.history.replaceState({}, '', newUrl);
+
+            document.getElementById('lobby-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            document.getElementById('btn-leave-room').classList.remove('hidden');
+
+            renderGameScreen();
+
+            // Bắt đầu tự động đồng bộ mỗi 3.5 giây
+            if (appState.pollInterval) clearInterval(appState.pollInterval);
+            appState.pollInterval = setInterval(syncRoomData, 3500);
+        }
+
+        function leaveRoom() {
+            if (appState.pollInterval) clearInterval(appState.pollInterval);
+            appState.roomCode = '';
+            appState.roomBinId = '';
+            appState.roomData = null;
+            appState.tempOutcomes = {};
+
+            window.history.replaceState({}, '', window.location.pathname);
+
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('btn-leave-room').classList.add('hidden');
+            document.getElementById('lobby-screen').classList.remove('hidden');
+            fetchRoomsList();
+        }
+
+        function copyShareLink() {
+            const url = `${window.location.origin}${window.location.pathname}?room=${appState.roomCode}`;
+            navigator.clipboard.writeText(url).then(() => {
+                showToast('Đã copy link phòng! Gửi vào nhóm Zalo/Messenger ngay.');
+            }).catch(() => {
+                prompt('Copy link này gửi cho nhóm:', url);
+            });
+        }
+
+        // ==========================================
+        // ĐỒNG BỘ DỮ LIỆU REAL-TIME (POLLING)
+        // ==========================================
+        async function syncRoomData() {
+            if (!appState.roomBinId || appState.isSyncing) return;
+            try {
+                const latestData = await getBinData(appState.roomBinId);
+                appState.roomData = latestData;
+                renderGameScreen();
+                setSyncStatus(`Đã đồng bộ • ${new Date().toLocaleTimeString('vi-VN', {hour:'2-digit', minute:'2-digit', second:'2-digit'})}`);
+            } catch (err) {
+                setSyncStatus('Mất kết nối tạm thời...', true);
+            }
+        }
+
+        // ==========================================
+        // THAO TÁC ĐẶT CƯỢC (NHÀ CON)
+        // ==========================================
+        async function updateMyBet(newAmount) {
+            if (newAmount < 0) newAmount = 0;
+            appState.isSyncing = true;
+            setSyncStatus('Đang gửi mức cược...');
+
+            try {
+                // Lấy bản mới nhất trước khi ghi đè để tránh mất cược của người khác
+                const latest = await getBinData(appState.roomBinId);
+                if (latest.status === 'ended') {
+                    showToast('Cuộc chơi đã kết thúc!');
+                    appState.roomData = latest;
+                    renderGameScreen();
+                    return;
+                }
+
+                if (newAmount === 0) {
+                    delete latest.currentRound.bets[appState.myName];
+                } else {
+                    latest.currentRound.bets[appState.myName] = newAmount;
+                }
+
+                await updateBinData(appState.roomBinId, latest);
+                appState.roomData = latest;
+                renderGameScreen();
+                setSyncStatus('Đã cập nhật cược');
+            } catch (err) {
+                showToast('Lỗi đặt cược, thử lại!');
+            } finally {
+                appState.isSyncing = false;
+            }
+        }
+
+        function addBet(amount) {
+            const current = appState.roomData?.currentRound?.bets?.[appState.myName] || 0;
+            updateMyBet(current + amount);
+        }
+
+        function submitCustomBet() {
+            const input = document.getElementById('custom-bet-input');
+            const val = parseInt(input.value, 10);
+            if (isNaN(val) || val < 0) {
+                showToast('Nhập số tiền hợp lệ!');
+                return;
+            }
+            input.value = '';
+            updateMyBet(val);
+        }
+
+        function clearMyBet() {
+            updateMyBet(0);
+        }
+
+        // ==========================================
+        // THAO TÁC CỦA NHÀ CÁI (CHẤM VÁN & CHỐT SỔ)
+        // ==========================================
+        function toggleOutcome(playerName, outcomeVal) {
+            // outcomeVal: 1 (Con thắng), -1 (Con thua), 0 (Hòa), 2 (Con thắng x2)
+            if (appState.tempOutcomes[playerName] === outcomeVal) {
+                delete appState.tempOutcomes[playerName]; // Bấm lại để bỏ chọn
+            } else {
+                appState.tempOutcomes[playerName] = outcomeVal;
+            }
+            renderCurrentBetsList();
+        }
+
+        async function settleCurrentRound() {
+            const data = appState.roomData;
+            const bets = data.currentRound.bets || {};
+            const betters = Object.keys(bets).filter(p => bets[p] > 0);
+
+            if (betters.length === 0) {
+                showToast('Chưa có ai đặt tiền ván này!');
+                return;
+            }
+
+            // Kiểm tra xem Cái đã chọn Thắng/Thua cho tất cả người đặt chưa
+            const missing = betters.filter(p => appState.tempOutcomes[p] === undefined);
+            if (missing.length > 0) {
+                showToast(`Chưa chọn Thắng/Thua cho: ${missing.join(', ')}`);
+                return;
+            }
+
+            appState.isSyncing = true;
+            setSyncStatus('Đang chốt ván...');
+
+            try {
+                const latest = await getBinData(appState.roomBinId);
+                const latestBets = latest.currentRound.bets || {};
+                const roundResults = {};
+
+                // Tính tiền từng người
+                for (const player of Object.keys(latestBets)) {
+                    const betAmt = latestBets[player];
+                    if (betAmt <= 0) continue;
+
+                    const multiplier = appState.tempOutcomes[player] ?? -1; // Mặc định thua nếu phát sinh
+                    const netChange = betAmt * multiplier; // Dương = Con ăn Cái, Âm = Con nợ Cái
+
+                    latest.balances[player] = (latest.balances[player] || 0) + netChange;
+                    roundResults[player] = {
+                        bet: betAmt,
+                        multiplier: multiplier,
+                        net: netChange
+                    };
+                }
+
+                // Lưu vào lịch sử
+                latest.history.unshift({
+                    roundNumber: latest.currentRound.roundNumber,
+                    timestamp: Date.now(),
+                    results: roundResults
+                });
+
+                // Sang ván mới
+                latest.currentRound = {
+                    roundNumber: latest.currentRound.roundNumber + 1,
+                    bets: {}
+                };
+
+                await updateBinData(appState.roomBinId, latest);
+                appState.tempOutcomes = {};
+                appState.roomData = latest;
+                renderGameScreen();
+                showToast(`Đã chốt Ván #${latest.history[0].roundNumber}!`);
+            } catch (err) {
+                showToast('Lỗi khi chốt ván: ' + err.message);
+            } finally {
+                appState.isSyncing = false;
+            }
+        }
+
+        async function addGuestPlayer() {
+            const guestName = prompt('Nhập tên người chơi (đặt hộ nếu họ không dùng điện thoại):');
+            if (!guestName || !guestName.trim()) return;
+            const cleanName = guestName.trim();
+
+            const betStr = prompt(`Nhập tiền đặt ván này cho ${cleanName} (nghìn đồng, VD: 20):`, '10');
+            const betAmt = parseInt(betStr, 10);
+            if (isNaN(betAmt) || betAmt < 0) return;
+
+            appState.isSyncing = true;
+            try {
+                const latest = await getBinData(appState.roomBinId);
+                if (!latest.players.includes(cleanName)) {
+                    latest.players.push(cleanName);
+                    latest.balances[cleanName] = 0;
+                }
+                if (betAmt > 0) {
+                    latest.currentRound.bets[cleanName] = betAmt;
+                }
+                await updateBinData(appState.roomBinId, latest);
+                appState.roomData = latest;
+                renderGameScreen();
+                showToast(`Đã thêm ${cleanName}`);
+            } catch (err) {
+                showToast('Lỗi thêm người chơi');
+            } finally {
+                appState.isSyncing = false;
+            }
+        }
+
+        async function endGameSession() {
+            if (!confirm('Bạn chắc chắn muốn kết thúc cuộc chơi và chốt sổ tổng kết?')) return;
+            appState.isSyncing = true;
+            try {
+                const latest = await getBinData(appState.roomBinId);
+                latest.status = 'ended';
+                await updateBinData(appState.roomBinId, latest);
+                appState.roomData = latest;
+                renderGameScreen();
+                showToast('Đã chốt sổ cuộc chơi!');
+            } catch (err) {
+                showToast('Lỗi kết thúc phòng');
+            } finally {
+                appState.isSyncing = false;
+            }
+        }
+
+        async function reopenGame() {
+            appState.isSyncing = true;
+            try {
+                const latest = await getBinData(appState.roomBinId);
+                latest.status = 'playing';
+                await updateBinData(appState.roomBinId, latest);
+                appState.roomData = latest;
+                renderGameScreen();
+            } finally {
+                appState.isSyncing = false;
+            }
+        }
+
+        // ==========================================
+        // RENDER GIAO DIỆN
+        // ==========================================
+        function renderGameScreen() {
+            const data = appState.roomData;
+            if (!data) return;
+
+            const isDealer = (appState.myName === data.dealer);
+            const isEnded = (data.status === 'ended');
+
+            // Header thông tin phòng
+            document.getElementById('display-room-code').textContent = data.roomCode;
+            document.getElementById('display-dealer-name').textContent = data.dealer;
+            document.getElementById('display-round-num').textContent = data.currentRound.roundNumber;
+            document.getElementById('current-round-title').textContent = data.currentRound.roundNumber;
+
+            const roleBadge = document.getElementById('role-badge');
+            if (isDealer) {
+                roleBadge.textContent = '👑 Bạn là Nhà Cái';
+                roleBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30';
+            } else {
+                roleBadge.textContent = `👤 Nhà Con (${appState.myName})`;
+                roleBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30';
+            }
+
+            // Trạng thái phòng
+            const statusBadge = document.getElementById('room-status-badge');
+            if (isEnded) {
+                statusBadge.textContent = 'Đã chốt sổ';
+                statusBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-400 font-medium';
+                document.getElementById('active-round-panel').classList.add('hidden');
+                document.getElementById('final-summary-panel').classList.remove('hidden');
+                if (isDealer) document.getElementById('btn-reopen-game').classList.remove('hidden');
+                renderFinalSummary();
+            } else {
+                statusBadge.textContent = 'Đang chơi';
+                statusBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-medium';
+                document.getElementById('active-round-panel').classList.remove('hidden');
+                document.getElementById('final-summary-panel').classList.add('hidden');
+            }
+
+            // Ẩn/hiện khu vực điều khiển theo vai trò
+            if (isDealer) {
+                document.getElementById('player-bet-controls').classList.add('hidden');
+                document.getElementById('dealer-round-controls').classList.remove('hidden');
+                document.getElementById('dealer-instruction').classList.remove('hidden');
+            } else {
+                document.getElementById('player-bet-controls').classList.remove('hidden');
+                document.getElementById('dealer-round-controls').classList.add('hidden');
+                document.getElementById('dealer-instruction').classList.add('hidden');
+                const myBet = data.currentRound.bets?.[appState.myName] || 0;
+                document.getElementById('my-current-bet').textContent = `${myBet.toLocaleString('vi-VN')}k`;
+            }
+
+            renderScoreboard();
+            renderCurrentBetsList();
+            renderHistory();
+        }
+
+        function renderScoreboard() {
+            const data = appState.roomData;
+            const container = document.getElementById('scoreboard-list');
+            const nonDealers = data.players.filter(p => p !== data.dealer);
+
+            let dealerTotal = 0;
+
+            if (nonDealers.length === 0) {
+                container.innerHTML = '<p class="text-xs text-slate-500 py-2">Đang chờ các thành viên vào phòng...</p>';
+            } else {
+                container.innerHTML = nonDealers.map(player => {
+                    const bal = data.balances[player] || 0;
+                    dealerTotal -= bal; // Con ăn thì Cái âm, Con thua thì Cái dương
+
+                    let statusText = 'Hòa vốn';
+                    let colorClass = 'text-slate-400';
+                    if (bal > 0) {
+                        statusText = `Ăn Cái ${formatMoney(bal)}`;
+                        colorClass = 'text-emerald-400 font-bold';
+                    } else if (bal < 0) {
+                        statusText = `Nợ Cái ${Math.abs(bal).toLocaleString('vi-VN')}k`;
+                        colorClass = 'text-rose-400 font-bold';
+                    }
+
+                    return `
+                        <div class="flex items-center justify-between py-1.5 px-2.5 rounded-lg bg-slate-900/50">
+                            <span class="text-sm text-slate-200 font-medium">${player} ${player === appState.myName ? '(Bạn)' : ''}</span>
+                            <span class="text-xs ${colorClass}">${statusText}</span>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const dealerEl = document.getElementById('dealer-net-total');
+            dealerEl.textContent = formatMoney(dealerTotal);
+            dealerEl.className = `font-bold text-sm ${dealerTotal > 0 ? 'text-emerald-400' : dealerTotal < 0 ? 'text-rose-400' : 'text-slate-300'}`;
+        }
+
+        function renderCurrentBetsList() {
+            const data = appState.roomData;
+            const isDealer = (appState.myName === data.dealer);
+            const bets = data.currentRound.bets || {};
+            const container = document.getElementById('current-bets-list');
+
+            const entries = Object.entries(bets).filter(([_, amt]) => amt > 0);
+            const totalRoundBet = entries.reduce((sum, [_, amt]) => sum + amt, 0);
+            document.getElementById('round-bet-summary').textContent = `Tổng đặt: ${totalRoundBet.toLocaleString('vi-VN')}k`;
+
+            if (entries.length === 0) {
+                container.innerHTML = '<div class="text-center py-4 bg-slate-900/40 rounded-xl border border-dashed border-slate-800 text-xs text-slate-500">Chưa có nhà nào đặt tiền ván này</div>';
+                return;
+            }
+
+            container.innerHTML = entries.map(([player, amt]) => {
+                const outcome = appState.tempOutcomes[player];
+
+                if (!isDealer) {
+                    return `
+                        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+                            <span class="text-sm font-medium text-white">${player}</span>
+                            <span class="font-mono font-bold text-amber-400 text-sm">${amt.toLocaleString('vi-VN')}k</span>
+                        </div>
+                    `;
+                }
+
+                // Giao diện chấm điểm cho Nhà Cái
+                return `
+                    <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-semibold text-white">${player}</span>
+                            <span class="font-mono font-bold text-amber-400 text-sm">Đặt: ${amt.toLocaleString('vi-VN')}k</span>
+                        </div>
+                        <div class="grid grid-cols-4 gap-1.5">
+                            <button onclick="toggleOutcome('${player}', 1)" 
+                                class="py-1.5 rounded-lg text-xs font-semibold border transition ${outcome === 1 ? 'bg-emerald-600 text-white border-emerald-400' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                                Con Ăn
+                            </button>
+                            <button onclick="toggleOutcome('${player}', -1)" 
+                                class="py-1.5 rounded-lg text-xs font-semibold border transition ${outcome === -1 ? 'bg-rose-600 text-white border-rose-400' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                                Con Thua
+                            </button>
+                            <button onclick="toggleOutcome('${player}', 0)" 
+                                class="py-1.5 rounded-lg text-xs font-semibold border transition ${outcome === 0 ? 'bg-slate-600 text-white border-slate-400' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                                Hòa
+                            </button>
+                            <button onclick="toggleOutcome('${player}', 2)" 
+                                class="py-1.5 rounded-lg text-xs font-semibold border transition ${outcome === 2 ? 'bg-amber-500 text-slate-950 border-amber-300' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                                Ăn x2
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderFinalSummary() {
+            const data = appState.roomData;
+            document.getElementById('final-total-rounds').textContent = data.history.length;
+            const container = document.getElementById('final-settlement-list');
+            const nonDealers = data.players.filter(p => p !== data.dealer);
+
+            container.innerHTML = nonDealers.map(player => {
+                const bal = data.balances[player] || 0;
+                if (bal > 0) {
+                    return `
+                        <div class="p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/30 flex justify-between items-center">
+                            <div>
+                                <p class="text-sm font-bold text-white">${player}</p>
+                                <p class="text-xs text-emerald-400">Cái (${data.dealer}) phải trả cho ${player}</p>
+                            </div>
+                            <span class="text-base font-extrabold text-emerald-400">+${bal.toLocaleString('vi-VN')}k</span>
+                        </div>
+                    `;
+                } else if (bal < 0) {
+                    return `
+                        <div class="p-3 rounded-xl bg-rose-950/40 border border-rose-500/30 flex justify-between items-center">
+                            <div>
+                                <p class="text-sm font-bold text-white">${player}</p>
+                                <p class="text-xs text-rose-400">${player} phải trả nợ cho Cái (${data.dealer})</p>
+                            </div>
+                            <span class="text-base font-extrabold text-rose-400">-${Math.abs(bal).toLocaleString('vi-VN')}k</span>
+                        </div>
+                    `;
+                } else {
+                    return `
+                        <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800 flex justify-between items-center">
+                            <p class="text-sm font-medium text-slate-300">${player}</p>
+                            <span class="text-xs text-slate-400">Huề tiền (0k)</span>
+                        </div>
+                    `;
+                }
+            }).join('');
+        }
+
+        function renderHistory() {
+            const history = appState.roomData.history || [];
+            const container = document.getElementById('rounds-history-list');
+
+            if (history.length === 0) {
+                container.innerHTML = '<p class="text-slate-500 text-center py-2">Chưa có ván nào được chốt.</p>';
+                return;
+            }
+
+            container.innerHTML = history.map(item => {
+                const details = Object.entries(item.results).map(([player, res]) => {
+                    const color = res.net > 0 ? 'text-emerald-400' : res.net < 0 ? 'text-rose-400' : 'text-slate-400';
+                    return `<span class="inline-block bg-slate-900 px-2 py-0.5 rounded mr-1.5 mb-1 border border-slate-800">
+                        ${player}: <strong class="${color}">${formatMoney(res.net)}</strong>
+                    </span>`;
+                }).join('');
+
+                return `
+                    <div class="p-2.5 rounded-xl bg-slate-900/50 border border-slate-800/80">
+                        <div class="flex justify-between text-[11px] text-slate-400 mb-1.5">
+                            <span class="font-bold text-slate-300">Ván #${item.roundNumber}</span>
+                            <span>${new Date(item.timestamp).toLocaleTimeString('vi-VN', {hour:'2-digit', minute:'2-digit'})}</span>
+                        </div>
+                        <div>${details}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+    </script>
+</body>
+</html>
