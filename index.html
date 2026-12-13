@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Sòng Bài Nhóm - Đặt Cược & Chốt Sổ</title>
+    <title>Sòng Bài Nhóm - Firebase Real-time</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
@@ -36,51 +36,86 @@
             </div>
             <div>
                 <h1 class="font-bold text-base tracking-tight text-white">Sòng Bài Nhóm</h1>
-                <p class="text-[11px] text-slate-400" id="sync-status">Đang kết nối máy chủ...</p>
+                <p class="text-[11px] text-emerald-400" id="sync-status">Kết nối Firebase Real-time</p>
             </div>
         </div>
         <button id="btn-leave-room" onclick="leaveRoom()" class="hidden text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg border border-slate-700 transition">
-            Đổi phòng
+            Thoát bàn
         </button>
     </header>
 
-    <!-- MÀN HÌNH 1: SẢNH CHỜ (TẠO HOẶC VÀO PHÒNG) -->
+    <!-- MÀN HÌNH 1: SẢNH CHỜ -->
     <main id="lobby-screen" class="w-full max-w-md space-y-4">
         <div class="glass-card rounded-2xl p-5 space-y-4">
-            <div>
-                <label class="block text-xs font-medium text-slate-400 mb-1.5">Tên của bạn</label>
-                <input type="text" id="player-name-input" placeholder="Nhập tên (VD: Trí, Nam, Lan...)" 
-                    class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+            
+            <!-- Chuyển đổi chế độ: Tạo Mới vs Đã có sẵn -->
+            <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-950/80 rounded-xl border border-slate-800">
+                <button type="button" id="tab-mode-new" onclick="switchAuthMode('new')" 
+                    class="py-2 rounded-lg text-xs font-bold transition bg-emerald-600 text-white shadow">
+                    ✨ Tạo Mới
+                </button>
+                <button type="button" id="tab-mode-existing" onclick="switchAuthMode('existing')" 
+                    class="py-2 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white">
+                    🔑 Đã có sẵn (Mã Code)
+                </button>
             </div>
 
-            <div class="pt-2 border-t border-slate-800 space-y-3">
-                <button onclick="createRoom()" id="btn-create-room"
-                    class="w-full btn-press bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3 rounded-xl shadow-lg shadow-emerald-900/30 transition flex items-center justify-center gap-2 text-sm">
-                    <span>👑 Tạo Phòng Mới (Làm Cái)</span>
-                </button>
-
-                <div class="relative flex py-1 items-center">
-                    <div class="flex-grow border-t border-slate-800"></div>
-                    <span class="flex-shrink mx-3 text-xs text-slate-500">HOẶC VÀO PHÒNG CÓ SẴN</span>
-                    <div class="flex-grow border-t border-slate-800"></div>
+            <!-- KHU VỰC NHẬP THÔNG TIN CHẾ ĐỘ: TẠO MỚI -->
+            <div id="panel-mode-new" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Tên hiển thị của bạn</label>
+                    <input type="text" id="new-player-name" placeholder="Nhập tên (VD: Trí, Nam, Lan...)" 
+                        class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                    <p class="text-[11px] text-slate-400 mt-1.5">Hệ thống sẽ cấp cho bạn 1 <strong class="text-emerald-400">Mã Code cá nhân</strong> để dùng khi thoát ra vào lại.</p>
                 </div>
 
-                <div class="flex gap-2">
-                    <input type="text" id="room-code-input" maxlength="6" placeholder="Mã phòng (VD: 8492)" 
-                        class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-center font-mono uppercase tracking-widest text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
-                    <button onclick="joinRoom()" id="btn-join-room"
-                        class="btn-press bg-blue-600 hover:bg-blue-500 text-white font-semibold px-5 py-2.5 rounded-xl whitespace-nowrap text-sm transition">
-                        Vào Chơi
+                <div class="pt-2 border-t border-slate-800 space-y-3">
+                    <button onclick="createNewRoom()" id="btn-create-room"
+                        class="w-full btn-press bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3 rounded-xl shadow-lg shadow-emerald-900/30 transition flex items-center justify-center gap-2 text-sm">
+                        <span>👑 Tạo Phòng Mới (Làm Cái)</span>
                     </button>
+
+                    <div class="relative flex py-1 items-center">
+                        <div class="flex-grow border-t border-slate-800"></div>
+                        <span class="flex-shrink mx-3 text-[11px] text-slate-500">HOẶC VÀO PHÒNG BẠN BÈ</span>
+                        <div class="flex-grow border-t border-slate-800"></div>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <input type="text" id="new-join-room-code" maxlength="6" placeholder="Mã phòng (VD: 8492)" 
+                            class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-center font-mono uppercase tracking-widest text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                        <button onclick="joinAsNewPlayer()" id="btn-join-new"
+                            class="btn-press bg-blue-600 hover:bg-blue-500 text-white font-semibold px-5 py-2.5 rounded-xl whitespace-nowrap text-sm transition">
+                            Vào Chơi
+                        </button>
+                    </div>
                 </div>
+            </div>
+
+            <!-- KHU VỰC NHẬP THÔNG TIN CHẾ ĐỘ: ĐÃ CÓ SẴN -->
+            <div id="panel-mode-existing" class="hidden space-y-3.5">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Mã phòng</label>
+                    <input type="text" id="existing-room-code" maxlength="6" placeholder="Nhập mã phòng (VD: 8492)" 
+                        class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-center font-mono uppercase tracking-widest text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Mã Code cá nhân của bạn (thay cho tên)</label>
+                    <input type="text" id="existing-player-code" maxlength="6" placeholder="Nhập mã 4 ký tự (VD: A7K9)" 
+                        class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-center font-mono uppercase tracking-widest text-amber-400 placeholder-slate-500 focus:outline-none focus:border-amber-500">
+                </div>
+                <button onclick="rejoinWithCode()" id="btn-rejoin-code"
+                    class="w-full btn-press bg-blue-600 hover:bg-blue-500 text-white font-semibold py-3 rounded-xl shadow-lg shadow-blue-900/30 transition text-sm">
+                    🚀 Vào Lại Đúng Vị Trí Cũ
+                </button>
             </div>
         </div>
 
-        <!-- Danh sách phòng gần đây -->
+        <!-- Danh sách phòng đang hoạt động -->
         <div class="glass-card rounded-2xl p-4">
             <div class="flex items-center justify-between mb-3">
-                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Phòng đang hoạt động</h2>
-                <button onclick="fetchRoomsList()" class="text-xs text-emerald-400 hover:underline">Làm mới</button>
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Phòng đang mở</h2>
+                <span class="text-[11px] text-slate-500">Bấm chọn để điền mã phòng</span>
             </div>
             <div id="recent-rooms-list" class="space-y-2 text-sm">
                 <p class="text-xs text-slate-500 text-center py-3">Đang tải danh sách phòng...</p>
@@ -91,23 +126,40 @@
     <!-- MÀN HÌNH 2: BÀN CHƠI CHÍNH -->
     <main id="game-screen" class="hidden w-full max-w-md space-y-4 pb-12">
         
-        <!-- Thông tin phòng & Chia sẻ link -->
-        <div class="glass-card rounded-2xl p-4 flex items-center justify-between">
-            <div>
-                <div class="flex items-center gap-2">
-                    <span class="text-xs text-slate-400">Mã phòng:</span>
-                    <span id="display-room-code" class="font-mono font-bold text-lg text-emerald-400 tracking-wider">----</span>
+        <!-- Thông tin phòng, Mã cá nhân & Đổi tên -->
+        <div class="glass-card rounded-2xl p-4 space-y-3">
+            <div class="flex items-start justify-between">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs text-slate-400">Phòng:</span>
+                        <span id="display-room-code" class="font-mono font-bold text-lg text-emerald-400 tracking-wider">----</span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-0.5">
+                        Cái: <strong id="display-dealer-name" class="text-white">---</strong> • 
+                        Ván <strong id="display-round-num" class="text-amber-400">1</strong>
+                    </p>
                 </div>
-                <p class="text-xs text-slate-400 mt-0.5">
-                    Cái: <strong id="display-dealer-name" class="text-white">---</strong> • 
-                    Ván thứ <strong id="display-round-num" class="text-amber-400">1</strong>
-                </p>
+                <div class="flex flex-col items-end gap-1.5">
+                    <button onclick="copyShareLink()" class="btn-press bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-emerald-500/30 text-xs font-medium px-3 py-1.5 rounded-lg flex items-center gap-1.5">
+                        <span>🔗 Copy Link Nhóm</span>
+                    </button>
+                    <span id="role-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-300">Người chơi</span>
+                </div>
             </div>
-            <div class="flex flex-col items-end gap-1.5">
-                <button onclick="copyShareLink()" class="btn-press bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-emerald-500/30 text-xs font-medium px-3 py-1.5 rounded-lg flex items-center gap-1.5">
-                    <span>🔗 Copy Link Nhóm</span>
-                </button>
-                <span id="role-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-300">Người chơi</span>
+
+            <!-- Thanh định danh cá nhân: Mã Code + Nút Đổi Tên -->
+            <div class="pt-2.5 border-t border-slate-800/80 flex items-center justify-between bg-slate-900/50 px-3 py-2 rounded-xl">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-slate-400">Bạn:</span>
+                    <strong id="display-my-name" class="text-sm text-white">---</strong>
+                    <button onclick="changeMyDisplayName()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-blue-400 px-2 py-0.5 rounded border border-slate-700 transition">
+                        ✏️ Đổi tên
+                    </button>
+                </div>
+                <div onclick="copyMyPlayerCode()" class="cursor-pointer flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-lg" title="Bấm để copy mã cá nhân">
+                    <span class="text-[10px] text-amber-300/80">Mã của bạn:</span>
+                    <span id="display-my-code" class="font-mono font-bold text-xs text-amber-400 tracking-wider">----</span>
+                </div>
             </div>
         </div>
 
@@ -161,11 +213,11 @@
                 </div>
             </div>
 
-            <!-- Danh sách cược trong ván này (Cái dùng để chấm Thắng/Thua) -->
+            <!-- Danh sách cược trong ván này (Cái dùng để chấm Thắng/Thua/Huề + X2) -->
             <div>
                 <div class="flex justify-between items-center mb-2">
                     <span class="text-xs font-medium text-slate-400">Danh sách đặt cược ván này:</span>
-                    <span id="dealer-instruction" class="hidden text-[11px] text-amber-400">Cái chọn kết quả từng nhà</span>
+                    <span id="dealer-instruction" class="hidden text-[11px] text-amber-400">Chọn Ăn/Thua/Huề (kèm X2 nếu có)</span>
                 </div>
                 <div id="current-bets-list" class="space-y-2">
                     <!-- Render từng người đặt cược -->
@@ -188,16 +240,14 @@
             </div>
         </div>
 
-        <!-- MÀN HÌNH TỔNG KẾT CUỐI BUỔI (Khi Cái bấm Kết thúc) -->
+        <!-- MÀN HÌNH TỔNG KẾT CUỐI BUỔI -->
         <div id="final-summary-panel" class="hidden glass-card rounded-2xl p-5 border-2 border-amber-500/40 space-y-4">
             <div class="text-center">
                 <span class="text-2xl">🏆</span>
                 <h2 class="text-lg font-extrabold text-white mt-1">BẢNG CHỐT SỔ CUỐI CÙNG</h2>
                 <p class="text-xs text-slate-400">Tổng cộng <span id="final-total-rounds">0</span> ván đã chơi</p>
             </div>
-            <div id="final-settlement-list" class="space-y-2.5">
-                <!-- Chi tiết ai trả Cái, Cái trả ai -->
-            </div>
+            <div id="final-settlement-list" class="space-y-2.5"></div>
             <button id="btn-reopen-game" onclick="reopenGame()" class="hidden w-full bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs py-2.5 rounded-xl border border-slate-700">
                 Mở lại bàn để chơi tiếp
             </button>
@@ -218,206 +268,195 @@
         Thông báo
     </div>
 
-    <script>
-        // ==========================================
-        // CẤU HÌNH JSONBIN.IO
-        // ==========================================
-        const JSONBIN_CONFIG = {
-            MASTER_INDEX_BIN_ID: '6ad0e344ffd5d160536dce6d',
-            X_MASTER_KEY: '$2a$10$mVYJ7ODKwUO9efBO6V.vpeZDrF/5msZj93DXr349y.tvCZFzHPMu.',
-            BASE_URL: 'https://api.jsonbin.io/v3/b'
+    <!-- FIREBASE SDK (REALTIME DATABASE) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getDatabase, ref, set, get, update, remove, onValue, off } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+        const firebaseConfig = {
+            databaseURL: "https://danhbai-nhom-default-rtdb.asia-southeast1.firebasedatabase.app/"
         };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
 
         // ==========================================
         // TRẠNG THÁI ỨNG DỤNG
         // ==========================================
-        let appState = {
-            myName: localStorage.getItem('card_player_name') || '',
+        let state = {
+            authMode: 'new', // 'new' | 'existing'
             roomCode: '',
-            roomBinId: '',
+            myPlayerCode: '',
             roomData: null,
-            pollInterval: null,
-            isSyncing: false,
-            // Format: { "TênNgườiChơi": 1 (Con ăn), 2 (Con ăn x2), -1 (Con thua), -2 (Cái ăn x2), 0 (Hòa) }
-            tempOutcomes: {} 
+            roomListenerRef: null,
+            // Lưu lựa chọn chấm điểm của Cái theo playerCode:
+            // { [playerCode]: { result: 'win' | 'lose' | 'tie' | null, x2: boolean } }
+            tempOutcomes: {}
         };
 
-        // ==========================================
-        // KHỞI TẠO & XỬ LÝ URL PARAMS
-        // ==========================================
-        window.addEventListener('DOMContentLoaded', () => {
-            if (appState.myName) {
-                document.getElementById('player-name-input').value = appState.myName;
+        // Sinh mã ngắn dễ đọc (không có O/0/I/1 để tránh nhầm lẫn)
+        function generateShortCode(length = 4) {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let res = '';
+            for (let i = 0; i < length; i++) {
+                res += chars.charAt(Math.floor(Math.random() * chars.length));
             }
+            return res;
+        }
 
-            const urlParams = new URLSearchParams(window.location.search);
-            const roomParam = urlParams.get('room');
-            if (roomParam) {
-                document.getElementById('room-code-input').value = roomParam.toUpperCase();
-                if (appState.myName) {
-                    joinRoom(roomParam.toUpperCase());
-                } else {
-                    showToast('Nhập tên của bạn rồi bấm "Vào Chơi" nhé!');
-                }
-            }
-
-            fetchRoomsList();
-        });
+        function generateRoomDigits() {
+            return Math.floor(1000 + Math.random() * 9000).toString();
+        }
 
         function showToast(msg) {
             const toast = document.getElementById('toast');
             toast.textContent = msg;
             toast.classList.remove('opacity-0');
-            setTimeout(() => toast.classList.add('opacity-0'), 2600);
-        }
-
-        function setSyncStatus(text, isError = false) {
-            const el = document.getElementById('sync-status');
-            el.textContent = text;
-            el.className = `text-[11px] ${isError ? 'text-rose-400' : 'text-emerald-400'}`;
+            setTimeout(() => toast.classList.add('opacity-0'), 2800);
         }
 
         function formatMoney(amount) {
-            if (amount === 0) return '0k';
+            if (!amount || amount === 0) return '0k';
             const sign = amount > 0 ? '+' : '';
             return `${sign}${amount.toLocaleString('vi-VN')}k`;
         }
 
-        // Helper gom đầy đủ tất cả thành viên (trừ Nhà Cái) từ mọi nguồn để không bao giờ sót người
-        function getAllNonDealerMembers(data) {
-            const memberSet = new Set();
-            (data.players || []).forEach(p => { if (p && p !== data.dealer) memberSet.add(p); });
-            Object.keys(data.balances || {}).forEach(p => { if (p && p !== data.dealer) memberSet.add(p); });
-            Object.keys(data.currentRound?.bets || {}).forEach(p => { if (p && p !== data.dealer) memberSet.add(p); });
-            (data.history || []).forEach(h => {
-                Object.keys(h.results || {}).forEach(p => { if (p && p !== data.dealer) memberSet.add(p); });
-            });
-            return Array.from(memberSet);
-        }
-
         // ==========================================
-        // API JSONBIN HELPERS
+        // KHỞI TẠO & TỰ ĐỘNG KHÔI PHỤC PHIÊN
         // ==========================================
-        async function getBinData(binId) {
-            const res = await fetch(`${JSONBIN_CONFIG.BASE_URL}/${binId}/latest`, {
-                headers: {
-                    'X-Master-Key': JSONBIN_CONFIG.X_MASTER_KEY,
-                    'X-Bin-Meta': 'false'
-                }
-            });
-            if (!res.ok) throw new Error('Không thể tải dữ liệu từ JSONBin');
-            return await res.json();
-        }
+        window.addEventListener('DOMContentLoaded', async () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const roomParam = (urlParams.get('room') || '').toUpperCase();
+            const savedRoom = (localStorage.getItem('fb_last_room') || '').toUpperCase();
+            const savedPlayerCode = (localStorage.getItem('fb_last_player_code') || '').toUpperCase();
 
-        async function updateBinData(binId, data) {
-            const res = await fetch(`${JSONBIN_CONFIG.BASE_URL}/${binId}`, {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-Master-Key': JSONBIN_CONFIG.X_MASTER_KEY
-                },
-                body: JSON.stringify(data)
-            });
-            if (!res.ok) throw new Error('Lỗi cập nhật dữ liệu');
-            return await res.json();
-        }
+            // Lắng nghe danh sách phòng đang mở ở sảnh
+            listenLobbyRooms();
 
-        async function createNewBin(name, initialData) {
-            const res = await fetch(JSONBIN_CONFIG.BASE_URL, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-Master-Key': JSONBIN_CONFIG.X_MASTER_KEY,
-                    'X-Bin-Name': name,
-                    'X-Bin-Private': 'true'
-                },
-                body: JSON.stringify(initialData)
-            });
-            if (!res.ok) throw new Error('Không thể tạo phòng mới');
-            const json = await res.json();
-            return json.metadata.id;
-        }
-
-        // ==========================================
-        // QUẢN LÝ INDEX PHÒNG TRONG MASTER BIN
-        // ==========================================
-        async function fetchRoomsList() {
-            try {
-                setSyncStatus('Đang đồng bộ danh sách phòng...');
-                const masterData = await getBinData(JSONBIN_CONFIG.MASTER_INDEX_BIN_ID);
-                const rooms = masterData.card_rooms || {};
-                renderRecentRooms(rooms);
-                setSyncStatus('Sẵn sàng');
-            } catch (err) {
-                console.error(err);
-                setSyncStatus('Lỗi kết nối máy chủ', true);
+            if (roomParam) {
+                document.getElementById('new-join-room-code').value = roomParam;
+                document.getElementById('existing-room-code').value = roomParam;
             }
+
+            // Nếu có phiên lưu trên máy khớp với phòng đang mở -> tự động vào lại
+            const targetRoom = roomParam || savedRoom;
+            if (targetRoom && savedPlayerCode) {
+                document.getElementById('existing-room-code').value = targetRoom;
+                document.getElementById('existing-player-code').value = savedPlayerCode;
+                const ok = await attemptRejoin(targetRoom, savedPlayerCode, true);
+                if (!ok && roomParam) {
+                    switchAuthMode('new');
+                    showToast(`Nhập tên để tham gia phòng #${roomParam}`);
+                }
+            } else if (roomParam) {
+                switchAuthMode('new');
+                showToast(`Nhập tên để tham gia phòng #${roomParam}`);
+            }
+        });
+
+        window.switchAuthMode = function(mode) {
+            state.authMode = mode;
+            const tabNew = document.getElementById('tab-mode-new');
+            const tabEx = document.getElementById('tab-mode-existing');
+            const panelNew = document.getElementById('panel-mode-new');
+            const panelEx = document.getElementById('panel-mode-existing');
+
+            if (mode === 'new') {
+                tabNew.className = 'py-2 rounded-lg text-xs font-bold transition bg-emerald-600 text-white shadow';
+                tabEx.className = 'py-2 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white';
+                panelNew.classList.remove('hidden');
+                panelEx.classList.add('hidden');
+            } else {
+                tabEx.className = 'py-2 rounded-lg text-xs font-bold transition bg-blue-600 text-white shadow';
+                tabNew.className = 'py-2 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white';
+                panelEx.classList.remove('hidden');
+                panelNew.classList.add('hidden');
+            }
+        };
+
+        // ==========================================
+        // DANH SÁCH PHÒNG Ở SẢNH
+        // ==========================================
+        function listenLobbyRooms() {
+            const roomsRef = ref(db, 'rooms');
+            onValue(roomsRef, (snapshot) => {
+                const container = document.getElementById('recent-rooms-list');
+                const val = snapshot.val();
+                if (!val) {
+                    container.innerHTML = '<p class="text-xs text-slate-500 text-center py-3">Chưa có phòng nào. Hãy bấm Tạo Phòng Mới!</p>';
+                    return;
+                }
+
+                const entries = Object.entries(val)
+                    .filter(([_, r]) => r && r.dealerCode)
+                    .sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0))
+                    .slice(0, 8);
+
+                if (entries.length === 0) {
+                    container.innerHTML = '<p class="text-xs text-slate-500 text-center py-3">Chưa có phòng nào.</p>';
+                    return;
+                }
+
+                container.innerHTML = entries.map(([code, r]) => {
+                    const dealerName = r.players?.[r.dealerCode]?.name || 'Nhà Cái';
+                    const timeStr = r.createdAt ? new Date(r.createdAt).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'}) : '';
+                    return `
+                        <div onclick="fillRoomCodeFromLobby('${code}')" class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 cursor-pointer transition">
+                            <div>
+                                <span class="font-mono font-bold text-emerald-400 text-sm">#${code}</span>
+                                <span class="text-xs text-slate-300 ml-2">Cái: <strong>${dealerName}</strong></span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-[11px] text-slate-500">${timeStr}</span>
+                                <span class="text-xs bg-slate-800 text-emerald-400 px-2 py-0.5 rounded border border-slate-700">Chọn</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }, (err) => {
+                document.getElementById('sync-status').textContent = 'Lỗi kết nối Firebase';
+                document.getElementById('sync-status').className = 'text-[11px] text-rose-400';
+            });
         }
 
-        function renderRecentRooms(roomsObj) {
-            const container = document.getElementById('recent-rooms-list');
-            const entries = Object.entries(roomsObj).sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
-            
-            if (entries.length === 0) {
-                container.innerHTML = '<p class="text-xs text-slate-500 text-center py-3">Chưa có phòng nào. Hãy tạo phòng mới!</p>';
+        window.fillRoomCodeFromLobby = function(code) {
+            document.getElementById('new-join-room-code').value = code;
+            document.getElementById('existing-room-code').value = code;
+            showToast(`Đã chọn phòng #${code}`);
+        };
+
+        // ==========================================
+        // 1. TẠO PHÒNG MỚI / VÀO MỚI (SINH MÃ CODE CÁ NHÂN)
+        // ==========================================
+        window.createNewRoom = async function() {
+            const name = document.getElementById('new-player-name').value.trim();
+            if (!name) {
+                showToast('Vui lòng nhập tên hiển thị của bạn!');
+                document.getElementById('new-player-name').focus();
                 return;
             }
 
-            container.innerHTML = entries.slice(0, 8).map(([code, info]) => {
-                const timeStr = info.createdAt ? new Date(info.createdAt).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'}) : '';
-                return `
-                    <div onclick="quickJoin('${code}')" class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 cursor-pointer transition">
-                        <div>
-                            <span class="font-mono font-bold text-emerald-400 text-sm">#${code}</span>
-                            <span class="text-xs text-slate-300 ml-2">Cái: <strong>${info.dealer}</strong></span>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <span class="text-[11px] text-slate-500">${timeStr}</span>
-                            <span class="text-xs bg-blue-600/20 text-blue-400 px-2 py-0.5 rounded">Vào →</span>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function quickJoin(code) {
-            document.getElementById('room-code-input').value = code;
-            joinRoom(code);
-        }
-
-        // ==========================================
-        // TẠO PHÒNG & VÀO PHÒNG
-        // ==========================================
-        function validateName() {
-            const nameInput = document.getElementById('player-name-input').value.trim();
-            if (!nameInput) {
-                showToast('Vui lòng nhập tên của bạn trước!');
-                document.getElementById('player-name-input').focus();
-                return null;
-            }
-            appState.myName = nameInput;
-            localStorage.setItem('card_player_name', nameInput);
-            return nameInput;
-        }
-
-        async function createRoom() {
-            const dealerName = validateName();
-            if (!dealerName) return;
-
             const btn = document.getElementById('btn-create-room');
             btn.disabled = true;
-            btn.textContent = 'Đang khởi tạo phòng...';
+            btn.textContent = 'Đang tạo phòng...';
 
             try {
-                const code = Math.floor(1000 + Math.random() * 9000).toString();
-                
-                const initialRoomData = {
-                    roomCode: code,
-                    dealer: dealerName,
+                const roomCode = generateRoomDigits();
+                const dealerCode = generateShortCode(4);
+
+                const roomPayload = {
+                    roomCode: roomCode,
+                    dealerCode: dealerCode,
                     status: 'playing',
                     createdAt: Date.now(),
-                    players: [dealerName],
-                    balances: { [dealerName]: 0 },
+                    players: {
+                        [dealerCode]: {
+                            code: dealerCode,
+                            name: name,
+                            balance: 0,
+                            joinedAt: Date.now()
+                        }
+                    },
                     currentRound: {
                         roundNumber: 1,
                         bets: {}
@@ -425,25 +464,9 @@
                     history: []
                 };
 
-                const newBinId = await createNewBin(`CardRoom_${code}`, initialRoomData);
-
-                const masterData = await getBinData(JSONBIN_CONFIG.MASTER_INDEX_BIN_ID);
-                if (!masterData.card_rooms) masterData.card_rooms = {};
-                
-                const keys = Object.keys(masterData.card_rooms);
-                if (keys.length > 15) {
-                    delete masterData.card_rooms[keys[0]];
-                }
-
-                masterData.card_rooms[code] = {
-                    binId: newBinId,
-                    dealer: dealerName,
-                    createdAt: Date.now()
-                };
-                await updateBinData(JSONBIN_CONFIG.MASTER_INDEX_BIN_ID, masterData);
-
-                enterRoomState(code, newBinId, initialRoomData);
-                showToast(`Đã tạo phòng #${code}! Hãy copy link gửi nhóm.`);
+                await set(ref(db, `rooms/${roomCode}`), roomPayload);
+                enterRoom(roomCode, dealerCode);
+                showToast(`Tạo phòng #${roomCode} thành công! Mã của bạn: ${dealerCode}`);
             } catch (err) {
                 console.error(err);
                 showToast('Lỗi tạo phòng: ' + err.message);
@@ -451,43 +474,50 @@
                 btn.disabled = false;
                 btn.innerHTML = '<span>👑 Tạo Phòng Mới (Làm Cái)</span>';
             }
-        }
+        };
 
-        async function joinRoom(codeOverride) {
-            const playerName = validateName();
-            if (!playerName) return;
+        window.joinAsNewPlayer = async function() {
+            const name = document.getElementById('new-player-name').value.trim();
+            const roomCode = document.getElementById('new-join-room-code').value.trim().toUpperCase();
 
-            const code = (codeOverride || document.getElementById('room-code-input').value).trim().toUpperCase();
-            if (!code) {
+            if (!name) {
+                showToast('Vui lòng nhập tên hiển thị của bạn!');
+                document.getElementById('new-player-name').focus();
+                return;
+            }
+            if (!roomCode) {
                 showToast('Vui lòng nhập mã phòng!');
+                document.getElementById('new-join-room-code').focus();
                 return;
             }
 
-            const btn = document.getElementById('btn-join-room');
+            const btn = document.getElementById('btn-join-new');
             btn.disabled = true;
             btn.textContent = 'Đang vào...';
 
             try {
-                const masterData = await getBinData(JSONBIN_CONFIG.MASTER_INDEX_BIN_ID);
-                const roomMeta = masterData.card_rooms?.[code];
-
-                if (!roomMeta || !roomMeta.binId) {
-                    showToast(`Không tìm thấy phòng #${code}!`);
+                const snap = await get(ref(db, `rooms/${roomCode}`));
+                if (!snap.exists()) {
+                    showToast(`Không tìm thấy phòng #${roomCode}!`);
                     return;
                 }
 
-                const roomData = await getBinData(roomMeta.binId);
-
-                if (!roomData.players.includes(playerName)) {
-                    roomData.players.push(playerName);
-                    if (roomData.balances[playerName] === undefined) {
-                        roomData.balances[playerName] = 0;
-                    }
-                    await updateBinData(roomMeta.binId, roomData);
+                const roomData = snap.val();
+                // Tạo mã playerCode không trùng trong phòng
+                let myCode = generateShortCode(4);
+                while (roomData.players && roomData.players[myCode]) {
+                    myCode = generateShortCode(4);
                 }
 
-                enterRoomState(code, roomMeta.binId, roomData);
-                showToast(`Đã vào phòng #${code}`);
+                await set(ref(db, `rooms/${roomCode}/players/${myCode}`), {
+                    code: myCode,
+                    name: name,
+                    balance: 0,
+                    joinedAt: Date.now()
+                });
+
+                enterRoom(roomCode, myCode);
+                showToast(`Đã vào phòng! Mã cá nhân của bạn là: ${myCode}`);
             } catch (err) {
                 console.error(err);
                 showToast('Lỗi khi vào phòng: ' + err.message);
@@ -495,113 +525,175 @@
                 btn.disabled = false;
                 btn.textContent = 'Vào Chơi';
             }
+        };
+
+        // ==========================================
+        // 2. ĐÃ CÓ SẴN: NHẬP MÃ CODE ĐỂ VÀO LẠI ĐÚNG NGƯỜI
+        // ==========================================
+        window.rejoinWithCode = async function() {
+            const roomCode = document.getElementById('existing-room-code').value.trim().toUpperCase();
+            const playerCode = document.getElementById('existing-player-code').value.trim().toUpperCase();
+
+            if (!roomCode || !playerCode) {
+                showToast('Vui lòng nhập đủ Mã phòng và Mã Code cá nhân!');
+                return;
+            }
+
+            const btn = document.getElementById('btn-rejoin-code');
+            btn.disabled = true;
+            btn.textContent = 'Đang kiểm tra mã...';
+
+            try {
+                await attemptRejoin(roomCode, playerCode, false);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🚀 Vào Lại Đúng Vị Trí Cũ';
+            }
+        };
+
+        async function attemptRejoin(roomCode, playerCode, silent) {
+            try {
+                const snap = await get(ref(db, `rooms/${roomCode}`));
+                if (!snap.exists()) {
+                    if (!silent) showToast(`Phòng #${roomCode} không tồn tại!`);
+                    return false;
+                }
+                const roomData = snap.val();
+                if (!roomData.players || !roomData.players[playerCode]) {
+                    if (!silent) showToast(`Mã cá nhân "${playerCode}" không có trong phòng #${roomCode}!`);
+                    return false;
+                }
+
+                enterRoom(roomCode, playerCode);
+                if (!silent) showToast(`Chào mừng ${roomData.players[playerCode].name} quay lại!`);
+                return true;
+            } catch (err) {
+                if (!silent) showToast('Lỗi kết nối: ' + err.message);
+                return false;
+            }
         }
 
-        function enterRoomState(code, binId, roomData) {
-            appState.roomCode = code;
-            appState.roomBinId = binId;
-            appState.roomData = roomData;
+        // ==========================================
+        // QUẢN LÝ PHIÊN TRONG BÀN & ĐỔI TÊN
+        // ==========================================
+        function enterRoom(roomCode, myPlayerCode) {
+            state.roomCode = roomCode;
+            state.myPlayerCode = myPlayerCode;
 
-            const newUrl = `${window.location.pathname}?room=${code}`;
+            localStorage.setItem('fb_last_room', roomCode);
+            localStorage.setItem('fb_last_player_code', myPlayerCode);
+
+            const newUrl = `${window.location.pathname}?room=${roomCode}`;
             window.history.replaceState({}, '', newUrl);
 
             document.getElementById('lobby-screen').classList.add('hidden');
             document.getElementById('game-screen').classList.remove('hidden');
             document.getElementById('btn-leave-room').classList.remove('hidden');
 
-            renderGameScreen();
-
-            if (appState.pollInterval) clearInterval(appState.pollInterval);
-            appState.pollInterval = setInterval(syncRoomData, 3500);
+            // Hủy listener cũ nếu có và gắn listener real-time cho phòng này
+            if (state.roomListenerRef) {
+                off(state.roomListenerRef);
+            }
+            state.roomListenerRef = ref(db, `rooms/${roomCode}`);
+            onValue(state.roomListenerRef, (snapshot) => {
+                const data = snapshot.val();
+                if (!data) {
+                    showToast('Phòng đã bị xóa!');
+                    leaveRoom();
+                    return;
+                }
+                // Nếu mình bị Nhà Cái xóa khỏi phòng
+                if (!data.players || !data.players[state.myPlayerCode]) {
+                    showToast('Bạn đã được mời ra khỏi bàn!');
+                    leaveRoom();
+                    return;
+                }
+                state.roomData = data;
+                renderGameScreen();
+                document.getElementById('sync-status').textContent = 'Trực tuyến • Đồng bộ tức thì';
+                document.getElementById('sync-status').className = 'text-[11px] text-emerald-400';
+            });
         }
 
-        function leaveRoom() {
-            if (appState.pollInterval) clearInterval(appState.pollInterval);
-            appState.roomCode = '';
-            appState.roomBinId = '';
-            appState.roomData = null;
-            appState.tempOutcomes = {};
+        window.leaveRoom = function() {
+            if (state.roomListenerRef) {
+                off(state.roomListenerRef);
+                state.roomListenerRef = null;
+            }
+            // Điền sẵn mã phòng và mã cá nhân vừa thoát vào tab "Đã có sẵn" để tiện vào lại
+            if (state.roomCode && state.myPlayerCode) {
+                document.getElementById('existing-room-code').value = state.roomCode;
+                document.getElementById('existing-player-code').value = state.myPlayerCode;
+                switchAuthMode('existing');
+            }
+
+            state.roomCode = '';
+            state.myPlayerCode = '';
+            state.roomData = null;
+            state.tempOutcomes = {};
 
             window.history.replaceState({}, '', window.location.pathname);
 
             document.getElementById('game-screen').classList.add('hidden');
             document.getElementById('btn-leave-room').classList.add('hidden');
             document.getElementById('lobby-screen').classList.remove('hidden');
-            fetchRoomsList();
-        }
+        };
 
-        function copyShareLink() {
-            const url = `${window.location.origin}${window.location.pathname}?room=${appState.roomCode}`;
-            navigator.clipboard.writeText(url).then(() => {
-                showToast('Đã copy link phòng! Gửi vào nhóm Zalo/Messenger ngay.');
-            }).catch(() => {
-                prompt('Copy link này gửi cho nhóm:', url);
-            });
-        }
+        window.changeMyDisplayName = async function() {
+            const currentName = state.roomData?.players?.[state.myPlayerCode]?.name || '';
+            const newName = prompt('Nhập tên mới của bạn (số dư & cược vẫn giữ nguyên):', currentName);
+            if (!newName || !newName.trim() || newName.trim() === currentName) return;
 
-        // ==========================================
-        // ĐỒNG BỘ DỮ LIỆU REAL-TIME (POLLING)
-        // ==========================================
-        async function syncRoomData() {
-            if (!appState.roomBinId || appState.isSyncing) return;
             try {
-                const latestData = await getBinData(appState.roomBinId);
-                appState.roomData = latestData;
-                renderGameScreen();
-                setSyncStatus(`Đã đồng bộ • ${new Date().toLocaleTimeString('vi-VN', {hour:'2-digit', minute:'2-digit', second:'2-digit'})}`);
+                await update(ref(db, `rooms/${state.roomCode}/players/${state.myPlayerCode}`), {
+                    name: newName.trim()
+                });
+                showToast(`Đã đổi tên thành "${newName.trim()}"`);
             } catch (err) {
-                setSyncStatus('Mất kết nối tạm thời...', true);
+                showToast('Lỗi đổi tên: ' + err.message);
             }
-        }
+        };
+
+        window.copyMyPlayerCode = function() {
+            navigator.clipboard.writeText(state.myPlayerCode).then(() => {
+                showToast(`Đã copy mã cá nhân: ${state.myPlayerCode}`);
+            }).catch(() => {
+                prompt('Mã cá nhân của bạn:', state.myPlayerCode);
+            });
+        };
+
+        window.copyShareLink = function() {
+            const url = `${window.location.origin}${window.location.pathname}?room=${state.roomCode}`;
+            navigator.clipboard.writeText(url).then(() => {
+                showToast('Đã copy link phòng! Gửi vào nhóm chat ngay.');
+            }).catch(() => {
+                prompt('Copy link này gửi nhóm:', url);
+            });
+        };
 
         // ==========================================
         // THAO TÁC ĐẶT CƯỢC (NHÀ CON)
         // ==========================================
         async function updateMyBet(newAmount) {
             if (newAmount < 0) newAmount = 0;
-            appState.isSyncing = true;
-            setSyncStatus('Đang gửi mức cược...');
-
-            try {
-                const latest = await getBinData(appState.roomBinId);
-                if (latest.status === 'ended') {
-                    showToast('Cuộc chơi đã kết thúc!');
-                    appState.roomData = latest;
-                    renderGameScreen();
-                    return;
-                }
-
-                // Đảm bảo tên người đặt luôn nằm trong danh sách players
-                if (!latest.players.includes(appState.myName)) {
-                    latest.players.push(appState.myName);
-                }
-                if (latest.balances[appState.myName] === undefined) {
-                    latest.balances[appState.myName] = 0;
-                }
-
-                if (newAmount === 0) {
-                    delete latest.currentRound.bets[appState.myName];
-                } else {
-                    latest.currentRound.bets[appState.myName] = newAmount;
-                }
-
-                await updateBinData(appState.roomBinId, latest);
-                appState.roomData = latest;
-                renderGameScreen();
-                setSyncStatus('Đã cập nhật cược');
-            } catch (err) {
-                showToast('Lỗi đặt cược, thử lại!');
-            } finally {
-                appState.isSyncing = false;
+            if (state.roomData?.status === 'ended') {
+                showToast('Cuộc chơi đã kết thúc!');
+                return;
+            }
+            const betRef = ref(db, `rooms/${state.roomCode}/currentRound/bets/${state.myPlayerCode}`);
+            if (newAmount === 0) {
+                await remove(betRef);
+            } else {
+                await set(betRef, newAmount);
             }
         }
 
-        function addBet(amount) {
-            const current = appState.roomData?.currentRound?.bets?.[appState.myName] || 0;
+        window.addBet = function(amount) {
+            const current = state.roomData?.currentRound?.bets?.[state.myPlayerCode] || 0;
             updateMyBet(current + amount);
-        }
+        };
 
-        function submitCustomBet() {
+        window.submitCustomBet = function() {
             const input = document.getElementById('custom-bet-input');
             const val = parseInt(input.value, 10);
             if (isNaN(val) || val < 0) {
@@ -610,201 +702,204 @@
             }
             input.value = '';
             updateMyBet(val);
-        }
+        };
 
-        function clearMyBet() {
+        window.clearMyBet = function() {
             updateMyBet(0);
-        }
+        };
 
         // ==========================================
-        // THAO TÁC CỦA NHÀ CÁI (CHẤM VÁN, XÓA NGƯỜI, CHỐT SỔ)
+        // CHẤM ĐIỂM CỦA NHÀ CÁI (CON ĂN / CON THUA / HUỀ + X2)
         // ==========================================
-        function toggleOutcome(playerName, outcomeVal) {
-            // outcomeVal: 1 (Con thắng), 2 (Con thắng x2), -1 (Con thua), -2 (Cái ăn x2), 0 (Hòa)
-            if (appState.tempOutcomes[playerName] === outcomeVal) {
-                delete appState.tempOutcomes[playerName];
+        window.selectMainOutcome = function(playerCode, resultType) {
+            // resultType: 'win' | 'lose' | 'tie'
+            if (!state.tempOutcomes[playerCode]) {
+                state.tempOutcomes[playerCode] = { result: null, x2: false };
+            }
+            const cur = state.tempOutcomes[playerCode];
+
+            if (cur.result === resultType) {
+                // Bấm lại nút đang chọn -> bỏ chọn
+                cur.result = null;
             } else {
-                appState.tempOutcomes[playerName] = outcomeVal;
+                cur.result = resultType;
+                // Nếu chọn Huề -> tự động tắt X2
+                if (resultType === 'tie') {
+                    cur.x2 = false;
+                }
             }
             renderCurrentBetsList();
-        }
+        };
 
-        async function removePlayer(playerName) {
-            if (!confirm(`Xóa "${playerName}" khỏi phòng và xóa tiền cược hiện tại của người này?`)) return;
-
-            appState.isSyncing = true;
-            setSyncStatus(`Đang xóa ${playerName}...`);
-
-            try {
-                const latest = await getBinData(appState.roomBinId);
-                latest.players = (latest.players || []).filter(p => p !== playerName);
-                delete latest.balances[playerName];
-                if (latest.currentRound && latest.currentRound.bets) {
-                    delete latest.currentRound.bets[playerName];
-                }
-                delete appState.tempOutcomes[playerName];
-
-                await updateBinData(appState.roomBinId, latest);
-                appState.roomData = latest;
-                renderGameScreen();
-                showToast(`Đã xóa ${playerName} khỏi bàn`);
-            } catch (err) {
-                showToast('Lỗi khi xóa thành viên');
-            } finally {
-                appState.isSyncing = false;
+        window.toggleX2Outcome = function(playerCode) {
+            if (!state.tempOutcomes[playerCode]) {
+                state.tempOutcomes[playerCode] = { result: null, x2: false };
             }
+            const cur = state.tempOutcomes[playerCode];
+            // Nếu đang chọn Huề thì không cho chọn X2
+            if (cur.result === 'tie') {
+                showToast('Đã chọn Huề thì không thể chọn X2!');
+                return;
+            }
+            cur.x2 = !cur.x2;
+            renderCurrentBetsList();
+        };
+
+        function computeMultiplier(outcomeObj) {
+            if (!outcomeObj || !outcomeObj.result) return null;
+            if (outcomeObj.result === 'tie') return 0;
+            const base = outcomeObj.result === 'win' ? 1 : -1;
+            return outcomeObj.x2 ? base * 2 : base;
         }
 
-        async function settleCurrentRound() {
-            const data = appState.roomData;
-            const bets = data.currentRound.bets || {};
-            const betters = Object.keys(bets).filter(p => bets[p] > 0);
+        window.settleCurrentRound = async function() {
+            const data = state.roomData;
+            const bets = data.currentRound?.bets || {};
+            const betters = Object.keys(bets).filter(pCode => bets[pCode] > 0 && data.players?.[pCode]);
 
             if (betters.length === 0) {
                 showToast('Chưa có ai đặt tiền ván này!');
                 return;
             }
 
-            const missing = betters.filter(p => appState.tempOutcomes[p] === undefined);
+            // Kiểm tra đã chọn Con Ăn / Con Thua / Huề cho tất cả nhà đặt chưa
+            const missing = betters.filter(pCode => {
+                const mult = computeMultiplier(state.tempOutcomes[pCode]);
+                return mult === null;
+            });
+
             if (missing.length > 0) {
-                showToast(`Chưa chọn kết quả cho: ${missing.join(', ')}`);
+                const names = missing.map(c => data.players[c]?.name || c);
+                showToast(`Chưa chọn kết quả cho: ${names.join(', ')}`);
                 return;
             }
 
-            appState.isSyncing = true;
-            setSyncStatus('Đang chốt ván...');
-
             try {
-                const latest = await getBinData(appState.roomBinId);
-                const latestBets = latest.currentRound.bets || {};
+                const updates = {};
                 const roundResults = {};
 
-                for (const player of Object.keys(latestBets)) {
-                    const betAmt = latestBets[player];
-                    if (betAmt <= 0) continue;
+                for (const pCode of betters) {
+                    const betAmt = bets[pCode];
+                    const mult = computeMultiplier(state.tempOutcomes[pCode]);
+                    const netChange = betAmt * mult;
+                    const oldBal = data.players[pCode]?.balance || 0;
 
-                    // Đảm bảo người chơi được ghi nhận vào danh sách chính
-                    if (!latest.players.includes(player)) {
-                        latest.players.push(player);
-                    }
-
-                    const multiplier = appState.tempOutcomes[player] ?? -1;
-                    const netChange = betAmt * multiplier;
-
-                    latest.balances[player] = (latest.balances[player] || 0) + netChange;
-                    roundResults[player] = {
+                    updates[`rooms/${state.roomCode}/players/${pCode}/balance`] = oldBal + netChange;
+                    roundResults[pCode] = {
+                        name: data.players[pCode]?.name || pCode,
                         bet: betAmt,
-                        multiplier: multiplier,
+                        multiplier: mult,
                         net: netChange
                     };
                 }
 
-                latest.history.unshift({
-                    roundNumber: latest.currentRound.roundNumber,
+                const newHistoryEntry = {
+                    roundNumber: data.currentRound.roundNumber,
                     timestamp: Date.now(),
                     results: roundResults
-                });
+                };
 
-                latest.currentRound = {
-                    roundNumber: latest.currentRound.roundNumber + 1,
+                const oldHistory = Array.isArray(data.history) ? data.history : [];
+                updates[`rooms/${state.roomCode}/history`] = [newHistoryEntry, ...oldHistory];
+                updates[`rooms/${state.roomCode}/currentRound`] = {
+                    roundNumber: (data.currentRound.roundNumber || 1) + 1,
                     bets: {}
                 };
 
-                await updateBinData(appState.roomBinId, latest);
-                appState.tempOutcomes = {};
-                appState.roomData = latest;
-                renderGameScreen();
-                showToast(`Đã chốt Ván #${latest.history[0].roundNumber}!`);
+                await update(ref(db), updates);
+                state.tempOutcomes = {};
+                showToast(`Đã chốt Ván #${newHistoryEntry.roundNumber}!`);
             } catch (err) {
+                console.error(err);
                 showToast('Lỗi khi chốt ván: ' + err.message);
-            } finally {
-                appState.isSyncing = false;
             }
-        }
+        };
 
-        async function addGuestPlayer() {
-            const guestName = prompt('Nhập tên người chơi (đặt hộ nếu họ không dùng điện thoại):');
+        window.removePlayer = async function(targetPlayerCode) {
+            const targetName = state.roomData?.players?.[targetPlayerCode]?.name || targetPlayerCode;
+            if (!confirm(`Xóa "${targetName}" khỏi phòng và xóa tiền cược hiện tại của người này?`)) return;
+
+            try {
+                const updates = {};
+                updates[`rooms/${state.roomCode}/players/${targetPlayerCode}`] = null;
+                updates[`rooms/${state.roomCode}/currentRound/bets/${targetPlayerCode}`] = null;
+                delete state.tempOutcomes[targetPlayerCode];
+                await update(ref(db), updates);
+                showToast(`Đã xóa ${targetName}`);
+            } catch (err) {
+                showToast('Lỗi xóa thành viên: ' + err.message);
+            }
+        };
+
+        window.addGuestPlayer = async function() {
+            const guestName = prompt('Nhập tên người chơi (thêm hộ nếu họ không dùng điện thoại):');
             if (!guestName || !guestName.trim()) return;
-            const cleanName = guestName.trim();
 
-            const betStr = prompt(`Nhập tiền đặt ván này cho ${cleanName} (nghìn đồng, VD: 20):`, '10');
+            const betStr = prompt(`Nhập tiền đặt ván này cho ${guestName.trim()} (nghìn đồng, VD: 20):`, '10');
             const betAmt = parseInt(betStr, 10);
             if (isNaN(betAmt) || betAmt < 0) return;
 
-            appState.isSyncing = true;
             try {
-                const latest = await getBinData(appState.roomBinId);
-                if (!latest.players.includes(cleanName)) {
-                    latest.players.push(cleanName);
+                let guestCode = generateShortCode(4);
+                while (state.roomData?.players?.[guestCode]) {
+                    guestCode = generateShortCode(4);
                 }
-                if (latest.balances[cleanName] === undefined) {
-                    latest.balances[cleanName] = 0;
-                }
+
+                const updates = {};
+                updates[`rooms/${state.roomCode}/players/${guestCode}`] = {
+                    code: guestCode,
+                    name: guestName.trim(),
+                    balance: 0,
+                    joinedAt: Date.now()
+                };
                 if (betAmt > 0) {
-                    latest.currentRound.bets[cleanName] = betAmt;
+                    updates[`rooms/${state.roomCode}/currentRound/bets/${guestCode}`] = betAmt;
                 }
-                await updateBinData(appState.roomBinId, latest);
-                appState.roomData = latest;
-                renderGameScreen();
-                showToast(`Đã thêm ${cleanName}`);
+                await update(ref(db), updates);
+                showToast(`Đã thêm ${guestName.trim()} (Mã: ${guestCode})`);
             } catch (err) {
-                showToast('Lỗi thêm người chơi');
-            } finally {
-                appState.isSyncing = false;
+                showToast('Lỗi thêm người chơi: ' + err.message);
             }
-        }
+        };
 
-        async function endGameSession() {
+        window.endGameSession = async function() {
             if (!confirm('Bạn chắc chắn muốn kết thúc cuộc chơi và chốt sổ tổng kết?')) return;
-            appState.isSyncing = true;
-            try {
-                const latest = await getBinData(appState.roomBinId);
-                latest.status = 'ended';
-                await updateBinData(appState.roomBinId, latest);
-                appState.roomData = latest;
-                renderGameScreen();
-                showToast('Đã chốt sổ cuộc chơi!');
-            } catch (err) {
-                showToast('Lỗi kết thúc phòng');
-            } finally {
-                appState.isSyncing = false;
-            }
-        }
+            await update(ref(db, `rooms/${state.roomCode}`), { status: 'ended' });
+            showToast('Đã chốt sổ cuộc chơi!');
+        };
 
-        async function reopenGame() {
-            appState.isSyncing = true;
-            try {
-                const latest = await getBinData(appState.roomBinId);
-                latest.status = 'playing';
-                await updateBinData(appState.roomBinId, latest);
-                appState.roomData = latest;
-                renderGameScreen();
-            } finally {
-                appState.isSyncing = false;
-            }
-        }
+        window.reopenGame = async function() {
+            await update(ref(db, `rooms/${state.roomCode}`), { status: 'playing' });
+            showToast('Đã mở lại bàn!');
+        };
 
         // ==========================================
         // RENDER GIAO DIỆN
         // ==========================================
         function renderGameScreen() {
-            const data = appState.roomData;
+            const data = state.roomData;
             if (!data) return;
 
-            const isDealer = (appState.myName === data.dealer);
+            const isDealer = (state.myPlayerCode === data.dealerCode);
             const isEnded = (data.status === 'ended');
+            const playersMap = data.players || {};
+            const myInfo = playersMap[state.myPlayerCode] || { name: '---', code: state.myPlayerCode };
+            const dealerInfo = playersMap[data.dealerCode] || { name: 'Nhà Cái' };
 
             document.getElementById('display-room-code').textContent = data.roomCode;
-            document.getElementById('display-dealer-name').textContent = data.dealer;
-            document.getElementById('display-round-num').textContent = data.currentRound.roundNumber;
-            document.getElementById('current-round-title').textContent = data.currentRound.roundNumber;
+            document.getElementById('display-dealer-name').textContent = dealerInfo.name;
+            document.getElementById('display-round-num').textContent = data.currentRound?.roundNumber || 1;
+            document.getElementById('current-round-title').textContent = data.currentRound?.roundNumber || 1;
+
+            document.getElementById('display-my-name').textContent = myInfo.name;
+            document.getElementById('display-my-code').textContent = state.myPlayerCode;
 
             const roleBadge = document.getElementById('role-badge');
             if (isDealer) {
                 roleBadge.textContent = '👑 Bạn là Nhà Cái';
                 roleBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30';
             } else {
-                roleBadge.textContent = `👤 Nhà Con (${appState.myName})`;
+                roleBadge.textContent = '👤 Nhà Con';
                 roleBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30';
             }
 
@@ -831,7 +926,7 @@
                 document.getElementById('player-bet-controls').classList.remove('hidden');
                 document.getElementById('dealer-round-controls').classList.add('hidden');
                 document.getElementById('dealer-instruction').classList.add('hidden');
-                const myBet = data.currentRound.bets?.[appState.myName] || 0;
+                const myBet = data.currentRound?.bets?.[state.myPlayerCode] || 0;
                 document.getElementById('my-current-bet').textContent = `${myBet.toLocaleString('vi-VN')}k`;
             }
 
@@ -841,18 +936,22 @@
         }
 
         function renderScoreboard() {
-            const data = appState.roomData;
-            const isDealer = (appState.myName === data.dealer);
+            const data = state.roomData;
+            const isDealer = (state.myPlayerCode === data.dealerCode);
             const container = document.getElementById('scoreboard-list');
-            const nonDealers = getAllNonDealerMembers(data);
+            const playersMap = data.players || {};
+
+            const nonDealers = Object.values(playersMap)
+                .filter(p => p && p.code !== data.dealerCode)
+                .sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
 
             let dealerTotal = 0;
 
             if (nonDealers.length === 0) {
                 container.innerHTML = '<p class="text-xs text-slate-500 py-2">Đang chờ các thành viên vào phòng...</p>';
             } else {
-                container.innerHTML = nonDealers.map(player => {
-                    const bal = data.balances[player] || 0;
+                container.innerHTML = nonDealers.map(p => {
+                    const bal = p.balance || 0;
                     dealerTotal -= bal;
 
                     let statusText = 'Hòa vốn';
@@ -866,12 +965,18 @@
                     }
 
                     const deleteBtn = isDealer 
-                        ? `<button onclick="removePlayer('${player.replace(/'/g, "\\'")}')" class="ml-2 text-slate-500 hover:text-rose-400 text-xs px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60" title="Xóa thành viên">✕</button>` 
+                        ? `<button onclick="removePlayer('${p.code}')" class="ml-2 text-slate-500 hover:text-rose-400 text-xs px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60" title="Xóa thành viên">✕</button>` 
                         : '';
+
+                    // Hiển thị mã code nhỏ bên cạnh để Cái có thể nhắc nếu thành viên quên mã
+                    const codeTag = isDealer ? `<span class="text-[10px] font-mono text-slate-500 ml-1">[${p.code}]</span>` : '';
 
                     return `
                         <div class="flex items-center justify-between py-1.5 px-2.5 rounded-lg bg-slate-900/50">
-                            <span class="text-sm text-slate-200 font-medium">${player} ${player === appState.myName ? '(Bạn)' : ''}</span>
+                            <div class="flex items-center">
+                                <span class="text-sm text-slate-200 font-medium">${p.name} ${p.code === state.myPlayerCode ? '(Bạn)' : ''}</span>
+                                ${codeTag}
+                            </div>
                             <div class="flex items-center">
                                 <span class="text-xs ${colorClass}">${statusText}</span>
                                 ${deleteBtn}
@@ -887,12 +992,15 @@
         }
 
         function renderCurrentBetsList() {
-            const data = appState.roomData;
-            const isDealer = (appState.myName === data.dealer);
-            const bets = data.currentRound.bets || {};
+            const data = state.roomData;
+            const isDealer = (state.myPlayerCode === data.dealerCode);
+            const playersMap = data.players || {};
+            const bets = data.currentRound?.bets || {};
             const container = document.getElementById('current-bets-list');
 
-            const entries = Object.entries(bets).filter(([_, amt]) => amt > 0);
+            const entries = Object.entries(bets)
+                .filter(([pCode, amt]) => amt > 0 && playersMap[pCode]);
+
             const totalRoundBet = entries.reduce((sum, [_, amt]) => sum + amt, 0);
             document.getElementById('round-bet-summary').textContent = `Tổng đặt: ${totalRoundBet.toLocaleString('vi-VN')}k`;
 
@@ -901,46 +1009,60 @@
                 return;
             }
 
-            container.innerHTML = entries.map(([player, amt]) => {
-                const outcome = appState.tempOutcomes[player];
-                const safePlayer = player.replace(/'/g, "\\'");
+            container.innerHTML = entries.map(([pCode, amt]) => {
+                const playerName = playersMap[pCode]?.name || pCode;
+                const cur = state.tempOutcomes[pCode] || { result: null, x2: false };
+                const isTie = cur.result === 'tie';
 
                 if (!isDealer) {
                     return `
                         <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
-                            <span class="text-sm font-medium text-white">${player}</span>
+                            <span class="text-sm font-medium text-white">${playerName}</span>
                             <span class="font-mono font-bold text-amber-400 text-sm">${amt.toLocaleString('vi-VN')}k</span>
                         </div>
                     `;
                 }
 
-                // Giao diện chấm điểm 5 nút cho Nhà Cái
+                // Hiển thị số tiền dự kiến thắng/thua khi Cái đã chọn nút
+                const mult = computeMultiplier(cur);
+                let previewBadge = '';
+                if (mult !== null) {
+                    const previewAmt = amt * mult;
+                    const badgeColor = previewAmt > 0 ? 'text-emerald-400' : previewAmt < 0 ? 'text-rose-400' : 'text-slate-400';
+                    previewBadge = `<span class="text-xs font-bold ${badgeColor} ml-2">(${formatMoney(previewAmt)})</span>`;
+                }
+
                 return `
                     <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
                         <div class="flex items-center justify-between">
-                            <span class="text-sm font-semibold text-white">${player}</span>
-                            <span class="font-mono font-bold text-amber-400 text-sm">Đặt: ${amt.toLocaleString('vi-VN')}k</span>
+                            <span class="text-sm font-semibold text-white">${playerName}</span>
+                            <div>
+                                <span class="font-mono font-bold text-amber-400 text-sm">Đặt: ${amt.toLocaleString('vi-VN')}k</span>
+                                ${previewBadge}
+                            </div>
                         </div>
-                        <div class="grid grid-cols-5 gap-1">
-                            <button onclick="toggleOutcome('${safePlayer}', 1)" 
-                                class="py-1.5 rounded-lg text-[11px] font-semibold border transition ${outcome === 1 ? 'bg-emerald-600 text-white border-emerald-400' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                        <div class="grid grid-cols-4 gap-1.5">
+                            <button onclick="selectMainOutcome('${pCode}', 'win')" 
+                                class="py-1.5 rounded-lg text-xs font-semibold border transition ${cur.result === 'win' ? 'bg-emerald-600 text-white border-emerald-400' : 'bg-slate-800 text-slate-400 border-slate-700'}">
                                 Con Ăn
                             </button>
-                            <button onclick="toggleOutcome('${safePlayer}', 2)" 
-                                class="py-1.5 rounded-lg text-[11px] font-semibold border transition ${outcome === 2 ? 'bg-amber-500 text-slate-950 border-amber-300' : 'bg-slate-800 text-slate-400 border-slate-700'}">
-                                Con x2
-                            </button>
-                            <button onclick="toggleOutcome('${safePlayer}', -1)" 
-                                class="py-1.5 rounded-lg text-[11px] font-semibold border transition ${outcome === -1 ? 'bg-rose-600 text-white border-rose-400' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                            <button onclick="selectMainOutcome('${pCode}', 'lose')" 
+                                class="py-1.5 rounded-lg text-xs font-semibold border transition ${cur.result === 'lose' ? 'bg-rose-600 text-white border-rose-400' : 'bg-slate-800 text-slate-400 border-slate-700'}">
                                 Con Thua
                             </button>
-                            <button onclick="toggleOutcome('${safePlayer}', -2)" 
-                                class="py-1.5 rounded-lg text-[11px] font-semibold border transition ${outcome === -2 ? 'bg-purple-600 text-white border-purple-400' : 'bg-slate-800 text-slate-400 border-slate-700'}">
-                                Cái x2
+                            <button onclick="selectMainOutcome('${pCode}', 'tie')" 
+                                class="py-1.5 rounded-lg text-xs font-semibold border transition ${cur.result === 'tie' ? 'bg-slate-600 text-white border-slate-300' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                                Huề
                             </button>
-                            <button onclick="toggleOutcome('${safePlayer}', 0)" 
-                                class="py-1.5 rounded-lg text-[11px] font-semibold border transition ${outcome === 0 ? 'bg-slate-600 text-white border-slate-400' : 'bg-slate-800 text-slate-400 border-slate-700'}">
-                                Hòa
+                            <button onclick="toggleX2Outcome('${pCode}')" ${isTie ? 'disabled' : ''}
+                                class="py-1.5 rounded-lg text-xs font-extrabold border transition ${
+                                    isTie 
+                                        ? 'bg-slate-900/50 text-slate-600 border-slate-800 cursor-not-allowed opacity-40' 
+                                        : cur.x2 
+                                            ? 'bg-amber-500 text-slate-950 border-amber-300 shadow-sm shadow-amber-500/30' 
+                                            : 'bg-slate-800 text-amber-400/80 border-slate-700'
+                                }">
+                                X2
                             </button>
                         </div>
                     </div>
@@ -949,19 +1071,26 @@
         }
 
         function renderFinalSummary() {
-            const data = appState.roomData;
-            document.getElementById('final-total-rounds').textContent = data.history.length;
-            const container = document.getElementById('final-settlement-list');
-            const nonDealers = getAllNonDealerMembers(data);
+            const data = state.roomData;
+            const history = Array.isArray(data.history) ? data.history : [];
+            document.getElementById('final-total-rounds').textContent = history.length;
 
-            container.innerHTML = nonDealers.map(player => {
-                const bal = data.balances[player] || 0;
+            const container = document.getElementById('final-settlement-list');
+            const playersMap = data.players || {};
+            const dealerName = playersMap[data.dealerCode]?.name || 'Nhà Cái';
+
+            const nonDealers = Object.values(playersMap)
+                .filter(p => p && p.code !== data.dealerCode)
+                .sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+
+            container.innerHTML = nonDealers.map(p => {
+                const bal = p.balance || 0;
                 if (bal > 0) {
                     return `
                         <div class="p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/30 flex justify-between items-center">
                             <div>
-                                <p class="text-sm font-bold text-white">${player}</p>
-                                <p class="text-xs text-emerald-400">Cái (${data.dealer}) phải trả cho ${player}</p>
+                                <p class="text-sm font-bold text-white">${p.name}</p>
+                                <p class="text-xs text-emerald-400">Cái (${dealerName}) phải trả cho ${p.name}</p>
                             </div>
                             <span class="text-base font-extrabold text-emerald-400">+${bal.toLocaleString('vi-VN')}k</span>
                         </div>
@@ -970,8 +1099,8 @@
                     return `
                         <div class="p-3 rounded-xl bg-rose-950/40 border border-rose-500/30 flex justify-between items-center">
                             <div>
-                                <p class="text-sm font-bold text-white">${player}</p>
-                                <p class="text-xs text-rose-400">${player} phải trả nợ cho Cái (${data.dealer})</p>
+                                <p class="text-sm font-bold text-white">${p.name}</p>
+                                <p class="text-xs text-rose-400">${p.name} phải trả nợ cho Cái (${dealerName})</p>
                             </div>
                             <span class="text-base font-extrabold text-rose-400">-${Math.abs(bal).toLocaleString('vi-VN')}k</span>
                         </div>
@@ -979,7 +1108,7 @@
                 } else {
                     return `
                         <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800 flex justify-between items-center">
-                            <p class="text-sm font-medium text-slate-300">${player}</p>
+                            <p class="text-sm font-medium text-slate-300">${p.name}</p>
                             <span class="text-xs text-slate-400">Huề tiền (0k)</span>
                         </div>
                     `;
@@ -988,7 +1117,9 @@
         }
 
         function renderHistory() {
-            const history = appState.roomData.history || [];
+            const data = state.roomData;
+            const history = Array.isArray(data.history) ? data.history : [];
+            const playersMap = data.players || {};
             const container = document.getElementById('rounds-history-list');
 
             if (history.length === 0) {
@@ -997,10 +1128,13 @@
             }
 
             container.innerHTML = history.map(item => {
-                const details = Object.entries(item.results).map(([player, res]) => {
+                const details = Object.entries(item.results || {}).map(([pCode, res]) => {
+                    // Ưu tiên lấy tên hiện tại nếu người chơi đã đổi tên trong ván
+                    const currentName = playersMap[pCode]?.name || res.name || pCode;
                     const color = res.net > 0 ? 'text-emerald-400' : res.net < 0 ? 'text-rose-400' : 'text-slate-400';
+                    const x2Tag = Math.abs(res.multiplier) === 2 ? ' (x2)' : '';
                     return `<span class="inline-block bg-slate-900 px-2 py-0.5 rounded mr-1.5 mb-1 border border-slate-800">
-                        ${player}: <strong class="${color}">${formatMoney(res.net)}</strong>
+                        ${currentName}: <strong class="${color}">${formatMoney(res.net)}${x2Tag}</strong>
                     </span>`;
                 }).join('');
 
