@@ -21,7 +21,6 @@
         .btn-press:active {
             transform: scale(0.97);
         }
-        /* Custom scrollbar */
         ::-webkit-scrollbar { width: 4px; height: 4px; }
         ::-webkit-scrollbar-track { background: #0f172a; }
         ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
@@ -166,7 +165,7 @@
             <div>
                 <div class="flex justify-between items-center mb-2">
                     <span class="text-xs font-medium text-slate-400">Danh sách đặt cược ván này:</span>
-                    <span id="dealer-instruction" class="hidden text-[11px] text-amber-400">Cái bấm chọn Thắng/Thua từng nhà</span>
+                    <span id="dealer-instruction" class="hidden text-[11px] text-amber-400">Cái chọn kết quả từng nhà</span>
                 </div>
                 <div id="current-bets-list" class="space-y-2">
                     <!-- Render từng người đặt cược -->
@@ -221,7 +220,7 @@
 
     <script>
         // ==========================================
-        // CẤU HÌNH JSONBIN.IO (DÙNG CHUNG VỚI HỆ THỐNG)
+        // CẤU HÌNH JSONBIN.IO
         // ==========================================
         const JSONBIN_CONFIG = {
             MASTER_INDEX_BIN_ID: '6ad0e344ffd5d160536dce6d',
@@ -239,8 +238,7 @@
             roomData: null,
             pollInterval: null,
             isSyncing: false,
-            // Lưu tạm kết quả thắng/thua/hòa của từng nhà trong ván hiện tại trước khi Cái bấm Chốt
-            // Format: { "TênNgườiChơi": 1 (Thắng), -1 (Thua), 0 (Hòa), 2 (Thắng x2) }
+            // Format: { "TênNgườiChơi": 1 (Con ăn), 2 (Con ăn x2), -1 (Con thua), -2 (Cái ăn x2), 0 (Hòa) }
             tempOutcomes: {} 
         };
 
@@ -283,6 +281,18 @@
             if (amount === 0) return '0k';
             const sign = amount > 0 ? '+' : '';
             return `${sign}${amount.toLocaleString('vi-VN')}k`;
+        }
+
+        // Helper gom đầy đủ tất cả thành viên (trừ Nhà Cái) từ mọi nguồn để không bao giờ sót người
+        function getAllNonDealerMembers(data) {
+            const memberSet = new Set();
+            (data.players || []).forEach(p => { if (p && p !== data.dealer) memberSet.add(p); });
+            Object.keys(data.balances || {}).forEach(p => { if (p && p !== data.dealer) memberSet.add(p); });
+            Object.keys(data.currentRound?.bets || {}).forEach(p => { if (p && p !== data.dealer) memberSet.add(p); });
+            (data.history || []).forEach(h => {
+                Object.keys(h.results || {}).forEach(p => { if (p && p !== data.dealer) memberSet.add(p); });
+            });
+            return Array.from(memberSet);
         }
 
         // ==========================================
@@ -399,31 +409,27 @@
             btn.textContent = 'Đang khởi tạo phòng...';
 
             try {
-                // Tạo mã phòng 4 ký tự số/chữ dễ đọc
                 const code = Math.floor(1000 + Math.random() * 9000).toString();
                 
                 const initialRoomData = {
                     roomCode: code,
                     dealer: dealerName,
-                    status: 'playing', // 'playing' | 'ended'
+                    status: 'playing',
                     createdAt: Date.now(),
                     players: [dealerName],
-                    balances: { [dealerName]: 0 }, // Số dư ròng của từng người (Cái không tính ở đây, tính tổng đối ứng)
+                    balances: { [dealerName]: 0 },
                     currentRound: {
                         roundNumber: 1,
-                        bets: {} // { "Tên": số_tiền }
+                        bets: {}
                     },
-                    history: [] // Danh sách các ván đã chốt
+                    history: []
                 };
 
-                // 1. Tạo Bin riêng cho ván bài này để tránh xung đột dữ liệu
                 const newBinId = await createNewBin(`CardRoom_${code}`, initialRoomData);
 
-                // 2. Lưu mapping vào Master Index Bin (giữ nguyên các dữ liệu khác như travelinfo)
                 const masterData = await getBinData(JSONBIN_CONFIG.MASTER_INDEX_BIN_ID);
                 if (!masterData.card_rooms) masterData.card_rooms = {};
                 
-                // Dọn bớt phòng cũ nếu quá 15 phòng để nhẹ bin
                 const keys = Object.keys(masterData.card_rooms);
                 if (keys.length > 15) {
                     delete masterData.card_rooms[keys[0]];
@@ -436,7 +442,6 @@
                 };
                 await updateBinData(JSONBIN_CONFIG.MASTER_INDEX_BIN_ID, masterData);
 
-                // 3. Vào phòng
                 enterRoomState(code, newBinId, initialRoomData);
                 showToast(`Đã tạo phòng #${code}! Hãy copy link gửi nhóm.`);
             } catch (err) {
@@ -473,7 +478,6 @@
 
                 const roomData = await getBinData(roomMeta.binId);
 
-                // Tự động đăng ký tên người chơi vào danh sách nếu chưa có
                 if (!roomData.players.includes(playerName)) {
                     roomData.players.push(playerName);
                     if (roomData.balances[playerName] === undefined) {
@@ -498,7 +502,6 @@
             appState.roomBinId = binId;
             appState.roomData = roomData;
 
-            // Cập nhật URL để chia sẻ dễ dàng
             const newUrl = `${window.location.pathname}?room=${code}`;
             window.history.replaceState({}, '', newUrl);
 
@@ -508,7 +511,6 @@
 
             renderGameScreen();
 
-            // Bắt đầu tự động đồng bộ mỗi 3.5 giây
             if (appState.pollInterval) clearInterval(appState.pollInterval);
             appState.pollInterval = setInterval(syncRoomData, 3500);
         }
@@ -561,13 +563,20 @@
             setSyncStatus('Đang gửi mức cược...');
 
             try {
-                // Lấy bản mới nhất trước khi ghi đè để tránh mất cược của người khác
                 const latest = await getBinData(appState.roomBinId);
                 if (latest.status === 'ended') {
                     showToast('Cuộc chơi đã kết thúc!');
                     appState.roomData = latest;
                     renderGameScreen();
                     return;
+                }
+
+                // Đảm bảo tên người đặt luôn nằm trong danh sách players
+                if (!latest.players.includes(appState.myName)) {
+                    latest.players.push(appState.myName);
+                }
+                if (latest.balances[appState.myName] === undefined) {
+                    latest.balances[appState.myName] = 0;
                 }
 
                 if (newAmount === 0) {
@@ -608,16 +617,42 @@
         }
 
         // ==========================================
-        // THAO TÁC CỦA NHÀ CÁI (CHẤM VÁN & CHỐT SỔ)
+        // THAO TÁC CỦA NHÀ CÁI (CHẤM VÁN, XÓA NGƯỜI, CHỐT SỔ)
         // ==========================================
         function toggleOutcome(playerName, outcomeVal) {
-            // outcomeVal: 1 (Con thắng), -1 (Con thua), 0 (Hòa), 2 (Con thắng x2)
+            // outcomeVal: 1 (Con thắng), 2 (Con thắng x2), -1 (Con thua), -2 (Cái ăn x2), 0 (Hòa)
             if (appState.tempOutcomes[playerName] === outcomeVal) {
-                delete appState.tempOutcomes[playerName]; // Bấm lại để bỏ chọn
+                delete appState.tempOutcomes[playerName];
             } else {
                 appState.tempOutcomes[playerName] = outcomeVal;
             }
             renderCurrentBetsList();
+        }
+
+        async function removePlayer(playerName) {
+            if (!confirm(`Xóa "${playerName}" khỏi phòng và xóa tiền cược hiện tại của người này?`)) return;
+
+            appState.isSyncing = true;
+            setSyncStatus(`Đang xóa ${playerName}...`);
+
+            try {
+                const latest = await getBinData(appState.roomBinId);
+                latest.players = (latest.players || []).filter(p => p !== playerName);
+                delete latest.balances[playerName];
+                if (latest.currentRound && latest.currentRound.bets) {
+                    delete latest.currentRound.bets[playerName];
+                }
+                delete appState.tempOutcomes[playerName];
+
+                await updateBinData(appState.roomBinId, latest);
+                appState.roomData = latest;
+                renderGameScreen();
+                showToast(`Đã xóa ${playerName} khỏi bàn`);
+            } catch (err) {
+                showToast('Lỗi khi xóa thành viên');
+            } finally {
+                appState.isSyncing = false;
+            }
         }
 
         async function settleCurrentRound() {
@@ -630,10 +665,9 @@
                 return;
             }
 
-            // Kiểm tra xem Cái đã chọn Thắng/Thua cho tất cả người đặt chưa
             const missing = betters.filter(p => appState.tempOutcomes[p] === undefined);
             if (missing.length > 0) {
-                showToast(`Chưa chọn Thắng/Thua cho: ${missing.join(', ')}`);
+                showToast(`Chưa chọn kết quả cho: ${missing.join(', ')}`);
                 return;
             }
 
@@ -645,13 +679,17 @@
                 const latestBets = latest.currentRound.bets || {};
                 const roundResults = {};
 
-                // Tính tiền từng người
                 for (const player of Object.keys(latestBets)) {
                     const betAmt = latestBets[player];
                     if (betAmt <= 0) continue;
 
-                    const multiplier = appState.tempOutcomes[player] ?? -1; // Mặc định thua nếu phát sinh
-                    const netChange = betAmt * multiplier; // Dương = Con ăn Cái, Âm = Con nợ Cái
+                    // Đảm bảo người chơi được ghi nhận vào danh sách chính
+                    if (!latest.players.includes(player)) {
+                        latest.players.push(player);
+                    }
+
+                    const multiplier = appState.tempOutcomes[player] ?? -1;
+                    const netChange = betAmt * multiplier;
 
                     latest.balances[player] = (latest.balances[player] || 0) + netChange;
                     roundResults[player] = {
@@ -661,14 +699,12 @@
                     };
                 }
 
-                // Lưu vào lịch sử
                 latest.history.unshift({
                     roundNumber: latest.currentRound.roundNumber,
                     timestamp: Date.now(),
                     results: roundResults
                 });
 
-                // Sang ván mới
                 latest.currentRound = {
                     roundNumber: latest.currentRound.roundNumber + 1,
                     bets: {}
@@ -700,6 +736,8 @@
                 const latest = await getBinData(appState.roomBinId);
                 if (!latest.players.includes(cleanName)) {
                     latest.players.push(cleanName);
+                }
+                if (latest.balances[cleanName] === undefined) {
                     latest.balances[cleanName] = 0;
                 }
                 if (betAmt > 0) {
@@ -756,7 +794,6 @@
             const isDealer = (appState.myName === data.dealer);
             const isEnded = (data.status === 'ended');
 
-            // Header thông tin phòng
             document.getElementById('display-room-code').textContent = data.roomCode;
             document.getElementById('display-dealer-name').textContent = data.dealer;
             document.getElementById('display-round-num').textContent = data.currentRound.roundNumber;
@@ -771,7 +808,6 @@
                 roleBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30';
             }
 
-            // Trạng thái phòng
             const statusBadge = document.getElementById('room-status-badge');
             if (isEnded) {
                 statusBadge.textContent = 'Đã chốt sổ';
@@ -787,7 +823,6 @@
                 document.getElementById('final-summary-panel').classList.add('hidden');
             }
 
-            // Ẩn/hiện khu vực điều khiển theo vai trò
             if (isDealer) {
                 document.getElementById('player-bet-controls').classList.add('hidden');
                 document.getElementById('dealer-round-controls').classList.remove('hidden');
@@ -807,8 +842,9 @@
 
         function renderScoreboard() {
             const data = appState.roomData;
+            const isDealer = (appState.myName === data.dealer);
             const container = document.getElementById('scoreboard-list');
-            const nonDealers = data.players.filter(p => p !== data.dealer);
+            const nonDealers = getAllNonDealerMembers(data);
 
             let dealerTotal = 0;
 
@@ -817,7 +853,7 @@
             } else {
                 container.innerHTML = nonDealers.map(player => {
                     const bal = data.balances[player] || 0;
-                    dealerTotal -= bal; // Con ăn thì Cái âm, Con thua thì Cái dương
+                    dealerTotal -= bal;
 
                     let statusText = 'Hòa vốn';
                     let colorClass = 'text-slate-400';
@@ -829,10 +865,17 @@
                         colorClass = 'text-rose-400 font-bold';
                     }
 
+                    const deleteBtn = isDealer 
+                        ? `<button onclick="removePlayer('${player.replace(/'/g, "\\'")}')" class="ml-2 text-slate-500 hover:text-rose-400 text-xs px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60" title="Xóa thành viên">✕</button>` 
+                        : '';
+
                     return `
                         <div class="flex items-center justify-between py-1.5 px-2.5 rounded-lg bg-slate-900/50">
                             <span class="text-sm text-slate-200 font-medium">${player} ${player === appState.myName ? '(Bạn)' : ''}</span>
-                            <span class="text-xs ${colorClass}">${statusText}</span>
+                            <div class="flex items-center">
+                                <span class="text-xs ${colorClass}">${statusText}</span>
+                                ${deleteBtn}
+                            </div>
                         </div>
                     `;
                 }).join('');
@@ -860,6 +903,7 @@
 
             container.innerHTML = entries.map(([player, amt]) => {
                 const outcome = appState.tempOutcomes[player];
+                const safePlayer = player.replace(/'/g, "\\'");
 
                 if (!isDealer) {
                     return `
@@ -870,29 +914,33 @@
                     `;
                 }
 
-                // Giao diện chấm điểm cho Nhà Cái
+                // Giao diện chấm điểm 5 nút cho Nhà Cái
                 return `
                     <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
                         <div class="flex items-center justify-between">
                             <span class="text-sm font-semibold text-white">${player}</span>
                             <span class="font-mono font-bold text-amber-400 text-sm">Đặt: ${amt.toLocaleString('vi-VN')}k</span>
                         </div>
-                        <div class="grid grid-cols-4 gap-1.5">
-                            <button onclick="toggleOutcome('${player}', 1)" 
-                                class="py-1.5 rounded-lg text-xs font-semibold border transition ${outcome === 1 ? 'bg-emerald-600 text-white border-emerald-400' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                        <div class="grid grid-cols-5 gap-1">
+                            <button onclick="toggleOutcome('${safePlayer}', 1)" 
+                                class="py-1.5 rounded-lg text-[11px] font-semibold border transition ${outcome === 1 ? 'bg-emerald-600 text-white border-emerald-400' : 'bg-slate-800 text-slate-400 border-slate-700'}">
                                 Con Ăn
                             </button>
-                            <button onclick="toggleOutcome('${player}', -1)" 
-                                class="py-1.5 rounded-lg text-xs font-semibold border transition ${outcome === -1 ? 'bg-rose-600 text-white border-rose-400' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                            <button onclick="toggleOutcome('${safePlayer}', 2)" 
+                                class="py-1.5 rounded-lg text-[11px] font-semibold border transition ${outcome === 2 ? 'bg-amber-500 text-slate-950 border-amber-300' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                                Con x2
+                            </button>
+                            <button onclick="toggleOutcome('${safePlayer}', -1)" 
+                                class="py-1.5 rounded-lg text-[11px] font-semibold border transition ${outcome === -1 ? 'bg-rose-600 text-white border-rose-400' : 'bg-slate-800 text-slate-400 border-slate-700'}">
                                 Con Thua
                             </button>
-                            <button onclick="toggleOutcome('${player}', 0)" 
-                                class="py-1.5 rounded-lg text-xs font-semibold border transition ${outcome === 0 ? 'bg-slate-600 text-white border-slate-400' : 'bg-slate-800 text-slate-400 border-slate-700'}">
-                                Hòa
+                            <button onclick="toggleOutcome('${safePlayer}', -2)" 
+                                class="py-1.5 rounded-lg text-[11px] font-semibold border transition ${outcome === -2 ? 'bg-purple-600 text-white border-purple-400' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                                Cái x2
                             </button>
-                            <button onclick="toggleOutcome('${player}', 2)" 
-                                class="py-1.5 rounded-lg text-xs font-semibold border transition ${outcome === 2 ? 'bg-amber-500 text-slate-950 border-amber-300' : 'bg-slate-800 text-slate-400 border-slate-700'}">
-                                Ăn x2
+                            <button onclick="toggleOutcome('${safePlayer}', 0)" 
+                                class="py-1.5 rounded-lg text-[11px] font-semibold border transition ${outcome === 0 ? 'bg-slate-600 text-white border-slate-400' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                                Hòa
                             </button>
                         </div>
                     </div>
@@ -904,7 +952,7 @@
             const data = appState.roomData;
             document.getElementById('final-total-rounds').textContent = data.history.length;
             const container = document.getElementById('final-settlement-list');
-            const nonDealers = data.players.filter(p => p !== data.dealer);
+            const nonDealers = getAllNonDealerMembers(data);
 
             container.innerHTML = nonDealers.map(player => {
                 const bal = data.balances[player] || 0;
