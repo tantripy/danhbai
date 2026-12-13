@@ -64,7 +64,7 @@
                 </button>
             </div>
 
-            <!-- TAB 1: VÀO BÀN (Dành cho người tham gia mới) -->
+            <!-- TAB 1: VÀO BÀN -->
             <div id="panel-join" class="space-y-3.5">
                 <div>
                     <label class="block text-xs font-medium text-slate-300 mb-1.5">1. Mã phòng</label>
@@ -83,7 +83,7 @@
                 <p class="text-[11px] text-slate-400 text-center">Hệ thống tự động kiểm tra trùng tên để bảo toàn tiền của bạn.</p>
             </div>
 
-            <!-- TAB 2: TẠO BÀN MỚI (Dành riêng cho Nhà Cái) -->
+            <!-- TAB 2: TẠO BÀN MỚI -->
             <div id="panel-create" class="hidden space-y-3.5">
                 <div class="bg-emerald-950/30 border border-emerald-500/20 rounded-xl p-3 text-xs text-emerald-200/90">
                     Bạn sẽ là <strong>Nhà Cái</strong> của bàn này, có quyền chấm Thắng/Thua và chốt sổ cuối buổi.
@@ -148,7 +148,7 @@
 
             <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1 text-xs">
                 <p class="text-slate-300">Tài khoản tìm thấy: <strong id="dup-existing-name" class="text-white text-sm">---</strong> <span id="dup-role-tag" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 ml-1">---</span></p>
-                <p class="text-slate-400">Mã cá nhân: <span id="dup-existing-code" class="font-mono font-bold text-amber-400">----</span> • Số dư hiện tại: <strong id="dup-existing-balance" class="text-white">0k</strong></p>
+                <p class="text-slate-400">Mã cá nhân: <span id="dup-existing-code" class="font-mono font-bold text-amber-400">----</span> • Số dư từ lịch sử: <strong id="dup-existing-balance" class="text-white">0k</strong></p>
             </div>
 
             <p class="text-xs text-slate-300 leading-relaxed">
@@ -215,10 +215,13 @@
             </div>
         </div>
 
-        <!-- Bảng Tổng Sổ (Ai ăn / nợ Cái bao nhiêu) -->
+        <!-- Bảng Tổng Sổ (Tính trực tiếp từ Lịch Sử các ván đã chốt) -->
         <div class="glass-card rounded-2xl p-4">
             <div class="flex items-center justify-between mb-3">
-                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Tổng Kết Nợ / Ăn (So với Cái)</h2>
+                <div>
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Tổng Kết Nợ / Ăn (So với Cái)</h2>
+                    <p class="text-[10px] text-slate-500">Tổng hợp từ <span id="scoreboard-rounds-count">0</span> ván đã chốt</p>
+                </div>
                 <span id="room-status-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-medium">Đang chơi</span>
             </div>
             <div id="scoreboard-list" class="space-y-2"></div>
@@ -298,15 +301,19 @@
             </div>
         </div>
 
-        <!-- MÀN HÌNH TỔNG KẾT CUỐI BUỔI -->
+        <!-- MÀN HÌNH TỔNG KẾT CUỐI BUỔI (TÍNH TRỰC TIẾP TỪ HISTORY) -->
         <div id="final-summary-panel" class="hidden glass-card rounded-2xl p-5 border-2 border-amber-500/40 space-y-4">
             <div class="text-center">
                 <span class="text-2xl">🏆</span>
                 <h2 class="text-lg font-extrabold text-white mt-1">BẢNG CHỐT SỔ CUỐI CÙNG</h2>
-                <p class="text-xs text-slate-400">Tổng cộng <span id="final-total-rounds">0</span> ván đã chơi</p>
+                <p class="text-xs text-slate-400">Tổng hợp từ <span id="final-total-rounds">0</span> ván đã chốt trong lịch sử</p>
             </div>
             <div id="final-settlement-list" class="space-y-2.5"></div>
-            <div id="final-dealer-actions" class="hidden space-y-2">
+            <div class="pt-2 border-t border-slate-800 flex justify-between items-center text-xs">
+                <span class="text-slate-400">Tổng kết Nhà Cái (<span id="final-dealer-name">---</span>):</span>
+                <span id="final-dealer-total" class="font-extrabold text-base text-white">0k</span>
+            </div>
+            <div id="final-dealer-actions" class="hidden space-y-2 pt-1">
                 <button onclick="reopenGame()" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs py-2.5 rounded-xl border border-slate-700">
                     Mở lại bàn để chơi tiếp
                 </button>
@@ -409,7 +416,54 @@
             return `${sign}${amount.toLocaleString('vi-VN')}k`;
         }
 
-        // Tìm người chơi trong phòng khớp theo Mã Code HOẶC Tên (không phân biệt hoa/thường)
+        // ==========================================
+        // TÍNH TỔNG SỐ DƯ TRỰC TIẾP TỪ HISTORY (NGUỒN CHÂN LÝ DUY NHẤT)
+        // ==========================================
+        function normalizeHistoryList(rawHistory) {
+            if (!rawHistory) return [];
+            if (Array.isArray(rawHistory)) return rawHistory.filter(Boolean);
+            if (typeof rawHistory === 'object') {
+                return Object.values(rawHistory)
+                    .filter(Boolean)
+                    .sort((a, b) => (b.roundNumber || 0) - (a.roundNumber || 0));
+            }
+            return [];
+        }
+
+        function computeBalancesFromHistory(roomData) {
+            const historyList = normalizeHistoryList(roomData?.history);
+            const playersMap = roomData?.players || {};
+            const balancesByCode = {}; // { [playerCode]: netTotal }
+            const namesByCode = {};    // { [playerCode]: latestName }
+
+            // Khởi tạo từ danh sách players hiện tại
+            Object.values(playersMap).forEach(p => {
+                if (p && p.code) {
+                    balancesByCode[p.code] = 0;
+                    namesByCode[p.code] = p.name || p.code;
+                }
+            });
+
+            // Cộng dồn từng ván trong history
+            historyList.forEach(round => {
+                const results = round?.results || {};
+                Object.entries(results).forEach(([pCode, res]) => {
+                    if (!res) return;
+                    if (balancesByCode[pCode] === undefined) {
+                        balancesByCode[pCode] = 0;
+                    }
+                    // Ưu tiên tên mới nhất trong playersMap, nếu người đó đã bị xóa nhưng vẫn có trong history thì lấy res.name
+                    if (!namesByCode[pCode]) {
+                        namesByCode[pCode] = res.name || pCode;
+                    }
+                    const netVal = Number(res.net) || 0;
+                    balancesByCode[pCode] += netVal;
+                });
+            });
+
+            return { balancesByCode, namesByCode, historyList };
+        }
+
         function findPlayerByCodeOrName(roomData, identifier) {
             if (!roomData || !roomData.players || !identifier) return null;
             const clean = identifier.trim().toLowerCase();
@@ -429,13 +483,16 @@
         // ==========================================
         function openDuplicateModal(roomCode, roomData, matchedPlayer) {
             const isDealer = (matchedPlayer.code === roomData.dealerCode);
+            const { balancesByCode } = computeBalancesFromHistory(roomData);
+            const histBal = balancesByCode[matchedPlayer.code] || 0;
+
             state.pendingDuplicateMatch = { roomCode, playerObj: matchedPlayer, isDealer };
 
             document.getElementById('dup-room-code').textContent = roomCode;
             document.getElementById('dup-existing-name').textContent = matchedPlayer.name;
             document.getElementById('dup-existing-code').textContent = matchedPlayer.code;
             document.getElementById('dup-role-tag').textContent = isDealer ? '👑 Nhà Cái' : '👤 Nhà Con';
-            document.getElementById('dup-existing-balance').textContent = isDealer ? 'Quản lý bàn' : formatMoney(matchedPlayer.balance || 0);
+            document.getElementById('dup-existing-balance').textContent = isDealer ? 'Quản lý bàn' : formatMoney(histBal);
 
             document.getElementById('duplicate-name-modal').classList.remove('hidden');
         }
@@ -651,7 +708,7 @@
         };
 
         // ==========================================
-        // 1. TẠO PHÒNG MỚI / VÀO BÀN (CÓ KIỂM TRA TRÙNG TÊN)
+        // 1. TẠO PHÒNG MỚI / VÀO BÀN
         // ==========================================
         window.createNewRoom = async function() {
             const name = document.getElementById('create-dealer-name').value.trim();
@@ -729,7 +786,6 @@
 
                 const roomData = snap.val();
 
-                // Kiểm tra trùng tên (không phân biệt hoa/thường) trước khi tạo mới
                 const existingMatch = findPlayerByCodeOrName(roomData, name);
                 if (existingMatch && (existingMatch.name || '').trim().toLowerCase() === name.toLowerCase()) {
                     openDuplicateModal(roomCode, roomData, existingMatch);
@@ -765,7 +821,7 @@
         };
 
         // ==========================================
-        // 2. VÀO LẠI BẰNG MÃ CODE HOẶC TÊN (KHÔNG PHÂN BIỆT HOA/THƯỜNG)
+        // 2. VÀO LẠI BẰNG MÃ CODE HOẶC TÊN
         // ==========================================
         window.rejoinWithCodeOrName = async function() {
             const roomCode = document.getElementById('rejoin-room-code').value.trim().toUpperCase();
@@ -813,7 +869,7 @@
         }
 
         // ==========================================
-        // QUẢN LÝ PHIÊN TRONG BÀN & THOÁT BÀN (GIỮ NGUYÊN DỮ LIỆU FIREBASE)
+        // QUẢN LÝ PHIÊN TRONG BÀN & THOÁT BÀN
         // ==========================================
         function enterRoom(roomCode, myPlayerCode, isSpectator = false) {
             state.roomCode = roomCode;
@@ -1042,12 +1098,13 @@
             try {
                 const updates = {};
                 const roundResults = {};
+                const { balancesByCode } = computeBalancesFromHistory(data);
 
                 for (const pCode of betters) {
                     const betAmt = bets[pCode];
                     const mult = computeMultiplier(state.tempOutcomes[pCode]);
                     const netChange = betAmt * mult;
-                    const oldBal = data.players[pCode]?.balance || 0;
+                    const oldBal = balancesByCode[pCode] || 0;
 
                     updates[`rooms/${state.roomCode}/players/${pCode}/balance`] = oldBal + netChange;
                     roundResults[pCode] = {
@@ -1064,7 +1121,7 @@
                     results: roundResults
                 };
 
-                const oldHistory = Array.isArray(data.history) ? data.history : [];
+                const oldHistory = normalizeHistoryList(data.history);
                 updates[`rooms/${state.roomCode}/history`] = [newHistoryEntry, ...oldHistory];
                 updates[`rooms/${state.roomCode}/currentRound`] = {
                     roundNumber: (data.currentRound.roundNumber || 1) + 1,
@@ -1252,17 +1309,27 @@
             const container = document.getElementById('scoreboard-list');
             const playersMap = data.players || {};
 
-            const nonDealers = Object.values(playersMap)
-                .filter(p => p && p.code !== data.dealerCode)
-                .sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+            // Tính tổng từ HISTORY
+            const { balancesByCode, namesByCode, historyList } = computeBalancesFromHistory(data);
+            document.getElementById('scoreboard-rounds-count').textContent = historyList.length;
+
+            // Gom tất cả mã người chơi (trừ Cái) từ cả playersMap lẫn history
+            const allCodes = Array.from(new Set([
+                ...Object.keys(playersMap),
+                ...Object.keys(balancesByCode)
+            ])).filter(code => code && code !== data.dealerCode);
+
+            allCodes.sort((a, b) => (playersMap[a]?.joinedAt || 0) - (playersMap[b]?.joinedAt || 0));
 
             let dealerTotal = 0;
 
-            if (nonDealers.length === 0) {
+            if (allCodes.length === 0) {
                 container.innerHTML = '<p class="text-xs text-slate-500 py-2">Đang chờ các thành viên vào phòng...</p>';
             } else {
-                container.innerHTML = nonDealers.map(p => {
-                    const bal = p.balance || 0;
+                container.innerHTML = allCodes.map(pCode => {
+                    const pObj = playersMap[pCode];
+                    const pName = pObj?.name || namesByCode[pCode] || pCode;
+                    const bal = balancesByCode[pCode] || 0;
                     dealerTotal -= bal;
 
                     let statusText = 'Hòa vốn';
@@ -1275,21 +1342,21 @@
                         colorClass = 'text-rose-400 font-bold';
                     }
 
-                    const deleteBtn = isDealer 
-                        ? `<button onclick="removePlayer('${p.code}')" class="ml-2 text-slate-500 hover:text-rose-400 text-xs px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60" title="Xóa thành viên">✕</button>` 
+                    const deleteBtn = (isDealer && pObj)
+                        ? `<button onclick="removePlayer('${pCode}')" class="ml-2 text-slate-500 hover:text-rose-400 text-xs px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60" title="Xóa thành viên">✕</button>` 
                         : '';
 
                     const showCode = isDealer || isSpectator;
                     const codeTag = showCode 
-                        ? `<span class="text-[11px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded ml-1.5">${p.code}</span>` 
+                        ? `<span class="text-[11px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded ml-1.5">${pCode}</span>` 
                         : '';
 
-                    const isMeLabel = (!isSpectator && p.code === state.myPlayerCode) ? ' (Bạn)' : '';
+                    const isMeLabel = (!isSpectator && pCode === state.myPlayerCode) ? ' (Bạn)' : '';
 
                     return `
                         <div class="flex items-center justify-between py-1.5 px-2.5 rounded-lg bg-slate-900/50">
                             <div class="flex items-center flex-wrap gap-y-1">
-                                <span class="text-sm text-slate-200 font-medium">${p.name}${isMeLabel}</span>
+                                <span class="text-sm text-slate-200 font-medium">${pName}${isMeLabel}</span>
                                 ${codeTag}
                             </div>
                             <div class="flex items-center shrink-0">
@@ -1407,29 +1474,40 @@
         function renderFinalSummary() {
             const data = state.roomData;
             const isSpectator = state.isSpectator;
-            const history = Array.isArray(data.history) ? data.history : [];
-            document.getElementById('final-total-rounds').textContent = history.length;
-
-            const container = document.getElementById('final-settlement-list');
             const playersMap = data.players || {};
             const dealerName = playersMap[data.dealerCode]?.name || 'Nhà Cái';
 
-            const nonDealers = Object.values(playersMap)
-                .filter(p => p && p.code !== data.dealerCode)
-                .sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+            // Lấy tổng kết hoàn toàn từ HISTORY
+            const { balancesByCode, namesByCode, historyList } = computeBalancesFromHistory(data);
+            document.getElementById('final-total-rounds').textContent = historyList.length;
+            document.getElementById('final-dealer-name').textContent = dealerName;
 
-            container.innerHTML = nonDealers.map(p => {
-                const bal = p.balance || 0;
+            const container = document.getElementById('final-settlement-list');
+
+            const allCodes = Array.from(new Set([
+                ...Object.keys(playersMap),
+                ...Object.keys(balancesByCode)
+            ])).filter(code => code && code !== data.dealerCode);
+
+            allCodes.sort((a, b) => (playersMap[a]?.joinedAt || 0) - (playersMap[b]?.joinedAt || 0));
+
+            let dealerNet = 0;
+
+            container.innerHTML = allCodes.map(pCode => {
+                const pName = playersMap[pCode]?.name || namesByCode[pCode] || pCode;
+                const bal = balancesByCode[pCode] || 0;
+                dealerNet -= bal;
+
                 const codeTag = isSpectator 
-                    ? `<span class="text-[10px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded ml-1.5">${p.code}</span>` 
+                    ? `<span class="text-[10px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded ml-1.5">${pCode}</span>` 
                     : '';
 
                 if (bal > 0) {
                     return `
                         <div class="p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/30 flex justify-between items-center">
                             <div>
-                                <p class="text-sm font-bold text-white flex items-center">${p.name}${codeTag}</p>
-                                <p class="text-xs text-emerald-400">Cái (${dealerName}) phải trả cho ${p.name}</p>
+                                <p class="text-sm font-bold text-white flex items-center">${pName}${codeTag}</p>
+                                <p class="text-xs text-emerald-400">Cái (${dealerName}) phải trả cho ${pName}</p>
                             </div>
                             <span class="text-base font-extrabold text-emerald-400">+${bal.toLocaleString('vi-VN')}k</span>
                         </div>
@@ -1438,8 +1516,8 @@
                     return `
                         <div class="p-3 rounded-xl bg-rose-950/40 border border-rose-500/30 flex justify-between items-center">
                             <div>
-                                <p class="text-sm font-bold text-white flex items-center">${p.name}${codeTag}</p>
-                                <p class="text-xs text-rose-400">${p.name} phải trả nợ cho Cái (${dealerName})</p>
+                                <p class="text-sm font-bold text-white flex items-center">${pName}${codeTag}</p>
+                                <p class="text-xs text-rose-400">${pName} phải trả nợ cho Cái (${dealerName})</p>
                             </div>
                             <span class="text-base font-extrabold text-rose-400">-${Math.abs(bal).toLocaleString('vi-VN')}k</span>
                         </div>
@@ -1447,17 +1525,21 @@
                 } else {
                     return `
                         <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800 flex justify-between items-center">
-                            <p class="text-sm font-medium text-slate-300 flex items-center">${p.name}${codeTag}</p>
+                            <p class="text-sm font-medium text-slate-300 flex items-center">${pName}${codeTag}</p>
                             <span class="text-xs text-slate-400">Huề tiền (0k)</span>
                         </div>
                     `;
                 }
             }).join('');
+
+            const finalDealerEl = document.getElementById('final-dealer-total');
+            finalDealerEl.textContent = formatMoney(dealerNet);
+            finalDealerEl.className = `font-extrabold text-base ${dealerNet > 0 ? 'text-emerald-400' : dealerNet < 0 ? 'text-rose-400' : 'text-slate-300'}`;
         }
 
         function renderHistory() {
             const data = state.roomData;
-            const history = Array.isArray(data.history) ? data.history : [];
+            const history = normalizeHistoryList(data.history);
             const playersMap = data.players || {};
             const container = document.getElementById('rounds-history-list');
 
