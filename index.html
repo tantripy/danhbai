@@ -115,7 +115,7 @@
         <div class="glass-card rounded-2xl p-4">
             <div class="flex items-center justify-between mb-3">
                 <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Phòng đang mở</h2>
-                <span class="text-[11px] text-slate-500">Bấm chọn để điền mã phòng</span>
+                <span class="text-[11px] text-slate-500">Xem / Chọn / Xóa</span>
             </div>
             <div id="recent-rooms-list" class="space-y-2 text-sm">
                 <p class="text-xs text-slate-500 text-center py-3">Đang tải danh sách phòng...</p>
@@ -135,7 +135,8 @@
                         <span id="display-room-code" class="font-mono font-bold text-lg text-emerald-400 tracking-wider">----</span>
                     </div>
                     <p class="text-xs text-slate-400 mt-0.5">
-                        Cái: <strong id="display-dealer-name" class="text-white">---</strong> • 
+                        Cái: <strong id="display-dealer-name" class="text-white">---</strong>
+                        <span id="display-dealer-code-tag" class="hidden font-mono text-[11px] text-amber-400 ml-1">[----]</span> • 
                         Ván <strong id="display-round-num" class="text-amber-400">1</strong>
                     </p>
                 </div>
@@ -147,8 +148,8 @@
                 </div>
             </div>
 
-            <!-- Thanh định danh cá nhân: Mã Code + Nút Đổi Tên -->
-            <div class="pt-2.5 border-t border-slate-800/80 flex items-center justify-between bg-slate-900/50 px-3 py-2 rounded-xl">
+            <!-- Thanh định danh cá nhân (Ẩn khi ở chế độ Xem) -->
+            <div id="my-identity-bar" class="pt-2.5 border-t border-slate-800/80 flex items-center justify-between bg-slate-900/50 px-3 py-2 rounded-xl">
                 <div class="flex items-center gap-2">
                     <span class="text-xs text-slate-400">Bạn:</span>
                     <strong id="display-my-name" class="text-sm text-white">---</strong>
@@ -159,6 +160,14 @@
                 <div onclick="copyMyPlayerCode()" class="cursor-pointer flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-lg" title="Bấm để copy mã cá nhân">
                     <span class="text-[10px] text-amber-300/80">Mã của bạn:</span>
                     <span id="display-my-code" class="font-mono font-bold text-xs text-amber-400 tracking-wider">----</span>
+                </div>
+            </div>
+
+            <!-- Banner thông báo chế độ Chỉ Xem -->
+            <div id="spectator-banner" class="hidden pt-2.5 border-t border-slate-800/80">
+                <div class="bg-sky-950/50 border border-sky-500/30 rounded-xl px-3 py-2 flex items-center justify-between">
+                    <span class="text-xs text-sky-300">👁️ Chế độ <strong>Chỉ Xem</strong> (hiện đầy đủ mã từng nhà)</span>
+                    <button onclick="leaveRoom()" class="text-[11px] text-sky-400 underline font-semibold">Quay lại</button>
                 </div>
             </div>
         </div>
@@ -213,7 +222,7 @@
                 </div>
             </div>
 
-            <!-- Danh sách cược trong ván này (Cái dùng để chấm Thắng/Thua/Huề + X2) -->
+            <!-- Danh sách cược trong ván này -->
             <div>
                 <div class="flex justify-between items-center mb-2">
                     <span class="text-xs font-medium text-slate-400">Danh sách đặt cược ván này:</span>
@@ -297,6 +306,7 @@
             authMode: 'new', // 'new' | 'existing'
             roomCode: '',
             myPlayerCode: '',
+            isSpectator: false,
             roomData: null,
             roomListenerRef: null,
             tempOutcomes: {}
@@ -330,22 +340,26 @@
         }
 
         // ==========================================
-        // KHỞI TẠO & KIỂM SOÁT PHIÊN (TRÁNH TỰ VÀO PHÒNG CŨ KHI Ở TRANG CHỦ)
+        // KHỞI TẠO & KIỂM SOÁT PHIÊN
         // ==========================================
         window.addEventListener('DOMContentLoaded', async () => {
             const urlParams = new URLSearchParams(window.location.search);
             const roomParam = (urlParams.get('room') || '').toUpperCase();
+            const modeParam = (urlParams.get('mode') || '').toLowerCase();
             const savedRoom = (localStorage.getItem('fb_last_room') || '').toUpperCase();
             const savedPlayerCode = (localStorage.getItem('fb_last_player_code') || '').toUpperCase();
 
-            // Lắng nghe danh sách phòng đang mở ở sảnh
             listenLobbyRooms();
 
-            // CHỈ tự động khôi phục phiên khi URL đang ở trong phòng (?room=XXXX)
-            // Nếu mở trang gốc hoặc đã bấm Thoát bàn (URL không có ?room=), luôn ở màn hình Sảnh chờ
             if (roomParam) {
                 document.getElementById('new-join-room-code').value = roomParam;
                 document.getElementById('existing-room-code').value = roomParam;
+
+                // Nếu URL có ?room=XXXX&mode=view -> vào thẳng chế độ Xem
+                if (modeParam === 'view') {
+                    await viewRoomReadOnly(roomParam);
+                    return;
+                }
 
                 if (savedRoom === roomParam && savedPlayerCode) {
                     document.getElementById('existing-player-code').value = savedPlayerCode;
@@ -384,7 +398,7 @@
         };
 
         // ==========================================
-        // DANH SÁCH PHÒNG Ở SẢNH + TÍNH NĂNG XÓA PHÒNG BẰNG PASS
+        // DANH SÁCH PHÒNG Ở SẢNH (XEM / CHỌN / XÓA)
         // ==========================================
         function listenLobbyRooms() {
             const roomsRef = ref(db, 'rooms');
@@ -415,20 +429,23 @@
                         : '';
 
                     return `
-                        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 transition">
-                            <div onclick="fillRoomCodeFromLobby('${code}')" class="flex-1 cursor-pointer">
-                                <div class="flex items-center">
+                        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 transition gap-2">
+                            <div onclick="fillRoomCodeFromLobby('${code}')" class="flex-1 min-w-0 cursor-pointer">
+                                <div class="flex items-center flex-wrap">
                                     <span class="font-mono font-bold text-emerald-400 text-sm">#${code}</span>
-                                    <span class="text-xs text-slate-300 ml-2">Cái: <strong>${dealerName}</strong></span>
+                                    <span class="text-xs text-slate-300 ml-1.5 truncate">Cái: <strong>${dealerName}</strong></span>
                                     ${statusTag}
                                 </div>
                                 <span class="text-[11px] text-slate-500">Tạo lúc ${timeStr}</span>
                             </div>
-                            <div class="flex items-center gap-1.5">
-                                <button onclick="fillRoomCodeFromLobby('${code}')" class="text-xs bg-slate-800 hover:bg-slate-700 text-emerald-400 px-2.5 py-1.5 rounded-lg border border-slate-700">
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="viewRoomReadOnly('${code}')" class="text-xs bg-sky-950/70 hover:bg-sky-900 text-sky-300 px-2 py-1.5 rounded-lg border border-sky-700/50" title="Chỉ xem bàn & xem mã từng nhà">
+                                    👁️ Xem
+                                </button>
+                                <button onclick="fillRoomCodeFromLobby('${code}')" class="text-xs bg-slate-800 hover:bg-slate-700 text-emerald-400 px-2 py-1.5 rounded-lg border border-slate-700">
                                     Chọn
                                 </button>
-                                <button onclick="deleteRoomWithPassword('${code}')" class="text-xs bg-rose-950/60 hover:bg-rose-900 text-rose-400 px-2.5 py-1.5 rounded-lg border border-rose-800/50" title="Xóa phòng">
+                                <button onclick="deleteRoomWithPassword('${code}')" class="text-xs bg-rose-950/60 hover:bg-rose-900 text-rose-400 px-2 py-1.5 rounded-lg border border-rose-800/50" title="Xóa phòng">
                                     🗑️
                                 </button>
                             </div>
@@ -441,10 +458,26 @@
             });
         }
 
+        // Vào phòng ở chế độ CHỈ XEM (Read-only)
+        window.viewRoomReadOnly = async function(roomCode) {
+            if (!roomCode) return;
+            try {
+                const snap = await get(ref(db, `rooms/${roomCode}`));
+                if (!snap.exists()) {
+                    showToast(`Phòng #${roomCode} không tồn tại!`);
+                    return;
+                }
+                enterRoom(roomCode, '', true);
+                showToast(`Đang xem phòng #${roomCode} (Chế độ chỉ xem)`);
+            } catch (err) {
+                showToast('Lỗi mở phòng: ' + err.message);
+            }
+        };
+
         window.deleteRoomWithPassword = async function(roomCode) {
             if (!roomCode) return;
             const pass = prompt(`Nhập mật khẩu quản trị để xóa phòng #${roomCode}:`);
-            if (pass === null) return; // Người dùng bấm Hủy
+            if (pass === null) return;
 
             if (pass.trim() !== ADMIN_DELETE_PASS) {
                 showToast('❌ Sai mật khẩu! Không có quyền xóa.');
@@ -453,7 +486,6 @@
 
             try {
                 await remove(ref(db, `rooms/${roomCode}`));
-                // Nếu đang ở chính phòng vừa xóa thì thoát ra sảnh
                 if (state.roomCode === roomCode) {
                     leaveRoom();
                 }
@@ -470,7 +502,7 @@
         };
 
         // ==========================================
-        // 1. TẠO PHÒNG MỚI / VÀO MỚI (SINH MÃ CODE CÁ NHÂN)
+        // 1. TẠO PHÒNG MỚI / VÀO MỚI
         // ==========================================
         window.createNewRoom = async function() {
             const name = document.getElementById('new-player-name').value.trim();
@@ -509,7 +541,7 @@
                 };
 
                 await set(ref(db, `rooms/${roomCode}`), roomPayload);
-                enterRoom(roomCode, dealerCode);
+                enterRoom(roomCode, dealerCode, false);
                 showToast(`Tạo phòng #${roomCode} thành công! Mã của bạn: ${dealerCode}`);
             } catch (err) {
                 console.error(err);
@@ -547,6 +579,13 @@
                 }
 
                 const roomData = snap.val();
+
+                // CHẶN THÊM THÀNH VIÊN MỚI NẾU PHÒNG ĐÃ CHỐT SỔ
+                if (roomData.status === 'ended') {
+                    showToast(`🚫 Phòng #${roomCode} đã chốt sổ, không thể thêm thành viên mới!`);
+                    return;
+                }
+
                 let myCode = generateShortCode(4);
                 while (roomData.players && roomData.players[myCode]) {
                     myCode = generateShortCode(4);
@@ -559,7 +598,7 @@
                     joinedAt: Date.now()
                 });
 
-                enterRoom(roomCode, myCode);
+                enterRoom(roomCode, myCode, false);
                 showToast(`Đã vào phòng! Mã cá nhân của bạn là: ${myCode}`);
             } catch (err) {
                 console.error(err);
@@ -607,7 +646,7 @@
                     return false;
                 }
 
-                enterRoom(roomCode, playerCode);
+                enterRoom(roomCode, playerCode, false);
                 if (!silent) showToast(`Chào mừng ${roomData.players[playerCode].name} quay lại!`);
                 return true;
             } catch (err) {
@@ -617,17 +656,22 @@
         }
 
         // ==========================================
-        // QUẢN LÝ PHIÊN TRONG BÀN & THOÁT BÀN SẠCH SẼ
+        // QUẢN LÝ PHIÊN TRONG BÀN & THOÁT BÀN
         // ==========================================
-        function enterRoom(roomCode, myPlayerCode) {
+        function enterRoom(roomCode, myPlayerCode, isSpectator = false) {
             state.roomCode = roomCode;
             state.myPlayerCode = myPlayerCode;
+            state.isSpectator = isSpectator;
 
-            localStorage.setItem('fb_last_room', roomCode);
-            localStorage.setItem('fb_last_player_code', myPlayerCode);
-
-            const newUrl = `${window.location.pathname}?room=${roomCode}`;
-            window.history.replaceState({}, '', newUrl);
+            if (!isSpectator && myPlayerCode) {
+                localStorage.setItem('fb_last_room', roomCode);
+                localStorage.setItem('fb_last_player_code', myPlayerCode);
+                const newUrl = `${window.location.pathname}?room=${roomCode}`;
+                window.history.replaceState({}, '', newUrl);
+            } else {
+                const newUrl = `${window.location.pathname}?room=${roomCode}&mode=view`;
+                window.history.replaceState({}, '', newUrl);
+            }
 
             document.getElementById('lobby-screen').classList.add('hidden');
             document.getElementById('game-screen').classList.remove('hidden');
@@ -644,14 +688,17 @@
                     leaveRoom();
                     return;
                 }
-                if (!data.players || !data.players[state.myPlayerCode]) {
+                // Chỉ kiểm tra tồn tại playerCode nếu KHÔNG phải chế độ Xem
+                if (!state.isSpectator && (!data.players || !data.players[state.myPlayerCode])) {
                     showToast('Bạn đã được mời ra khỏi bàn!');
                     leaveRoom();
                     return;
                 }
                 state.roomData = data;
                 renderGameScreen();
-                document.getElementById('sync-status').textContent = 'Trực tuyến • Đồng bộ tức thì';
+                document.getElementById('sync-status').textContent = state.isSpectator 
+                    ? 'Đang xem trực tiếp (Read-only)' 
+                    : 'Trực tuyến • Đồng bộ tức thì';
                 document.getElementById('sync-status').className = 'text-[11px] text-emerald-400';
             });
         }
@@ -662,22 +709,20 @@
                 state.roomListenerRef = null;
             }
 
-            // Xóa sạch phiên lưu tự động để refresh không tự nhảy vào ván cũ nữa
             localStorage.removeItem('fb_last_room');
             localStorage.removeItem('fb_last_player_code');
 
-            // Điền sẵn mã vừa thoát vào ô nhập tab "Đã có sẵn" (chỉ trên giao diện tạm, F5 sẽ sạch)
-            if (state.roomCode && state.myPlayerCode) {
+            if (state.roomCode && state.myPlayerCode && !state.isSpectator) {
                 document.getElementById('existing-room-code').value = state.roomCode;
                 document.getElementById('existing-player-code').value = state.myPlayerCode;
             }
 
             state.roomCode = '';
             state.myPlayerCode = '';
+            state.isSpectator = false;
             state.roomData = null;
             state.tempOutcomes = {};
 
-            // Xóa tham số ?room= trên thanh địa chỉ URL
             window.history.replaceState({}, '', window.location.pathname);
 
             document.getElementById('game-screen').classList.add('hidden');
@@ -686,6 +731,7 @@
         };
 
         window.changeMyDisplayName = async function() {
+            if (state.isSpectator) return;
             const currentName = state.roomData?.players?.[state.myPlayerCode]?.name || '';
             const newName = prompt('Nhập tên mới của bạn (số dư & cược vẫn giữ nguyên):', currentName);
             if (!newName || !newName.trim() || newName.trim() === currentName) return;
@@ -701,6 +747,7 @@
         };
 
         window.copyMyPlayerCode = function() {
+            if (state.isSpectator || !state.myPlayerCode) return;
             navigator.clipboard.writeText(state.myPlayerCode).then(() => {
                 showToast(`Đã copy mã cá nhân: ${state.myPlayerCode}`);
             }).catch(() => {
@@ -721,6 +768,7 @@
         // THAO TÁC ĐẶT CƯỢC (NHÀ CON)
         // ==========================================
         async function updateMyBet(newAmount) {
+            if (state.isSpectator) return;
             if (newAmount < 0) newAmount = 0;
             if (state.roomData?.status === 'ended') {
                 showToast('Cuộc chơi đã kết thúc!');
@@ -755,9 +803,10 @@
         };
 
         // ==========================================
-        // CHẤM ĐIỂM CỦA NHÀ CÁI (CON ĂN / CON THUA / HUỀ + X2)
+        // CHẤM ĐIỂM CỦA NHÀ CÁI
         // ==========================================
         window.selectMainOutcome = function(playerCode, resultType) {
+            if (state.isSpectator) return;
             if (!state.tempOutcomes[playerCode]) {
                 state.tempOutcomes[playerCode] = { result: null, x2: false };
             }
@@ -775,6 +824,7 @@
         };
 
         window.toggleX2Outcome = function(playerCode) {
+            if (state.isSpectator) return;
             if (!state.tempOutcomes[playerCode]) {
                 state.tempOutcomes[playerCode] = { result: null, x2: false };
             }
@@ -795,6 +845,7 @@
         }
 
         window.settleCurrentRound = async function() {
+            if (state.isSpectator) return;
             const data = state.roomData;
             const bets = data.currentRound?.bets || {};
             const betters = Object.keys(bets).filter(pCode => bets[pCode] > 0 && data.players?.[pCode]);
@@ -857,6 +908,7 @@
         };
 
         window.removePlayer = async function(targetPlayerCode) {
+            if (state.isSpectator) return;
             const targetName = state.roomData?.players?.[targetPlayerCode]?.name || targetPlayerCode;
             if (!confirm(`Xóa "${targetName}" khỏi phòng và xóa tiền cược hiện tại của người này?`)) return;
 
@@ -873,6 +925,12 @@
         };
 
         window.addGuestPlayer = async function() {
+            if (state.isSpectator) return;
+            if (state.roomData?.status === 'ended') {
+                showToast('🚫 Phòng đã chốt sổ, không thể thêm thành viên mới!');
+                return;
+            }
+
             const guestName = prompt('Nhập tên người chơi (thêm hộ nếu họ không dùng điện thoại):');
             if (!guestName || !guestName.trim()) return;
 
@@ -904,12 +962,14 @@
         };
 
         window.endGameSession = async function() {
+            if (state.isSpectator) return;
             if (!confirm('Bạn chắc chắn muốn kết thúc cuộc chơi và chốt sổ tổng kết?')) return;
             await update(ref(db, `rooms/${state.roomCode}`), { status: 'ended' });
             showToast('Đã chốt sổ cuộc chơi!');
         };
 
         window.reopenGame = async function() {
+            if (state.isSpectator) return;
             await update(ref(db, `rooms/${state.roomCode}`), { status: 'playing' });
             showToast('Đã mở lại bàn!');
         };
@@ -921,7 +981,8 @@
             const data = state.roomData;
             if (!data) return;
 
-            const isDealer = (state.myPlayerCode === data.dealerCode);
+            const isSpectator = state.isSpectator;
+            const isDealer = !isSpectator && (state.myPlayerCode === data.dealerCode);
             const isEnded = (data.status === 'ended');
             const playersMap = data.players || {};
             const myInfo = playersMap[state.myPlayerCode] || { name: '---', code: state.myPlayerCode };
@@ -932,16 +993,38 @@
             document.getElementById('display-round-num').textContent = data.currentRound?.roundNumber || 1;
             document.getElementById('current-round-title').textContent = data.currentRound?.roundNumber || 1;
 
-            document.getElementById('display-my-name').textContent = myInfo.name;
-            document.getElementById('display-my-code').textContent = state.myPlayerCode;
-
-            const roleBadge = document.getElementById('role-badge');
-            if (isDealer) {
-                roleBadge.textContent = '👑 Bạn là Nhà Cái';
-                roleBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30';
+            // Hiển thị mã Nhà Cái khi ở chế độ Xem
+            const dealerCodeTag = document.getElementById('display-dealer-code-tag');
+            if (isSpectator && data.dealerCode) {
+                dealerCodeTag.textContent = `[${data.dealerCode}]`;
+                dealerCodeTag.classList.remove('hidden');
             } else {
-                roleBadge.textContent = '👤 Nhà Con';
-                roleBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30';
+                dealerCodeTag.classList.add('hidden');
+            }
+
+            // Thanh định danh cá nhân vs Banner Chế độ Xem
+            const identityBar = document.getElementById('my-identity-bar');
+            const spectatorBanner = document.getElementById('spectator-banner');
+            const roleBadge = document.getElementById('role-badge');
+
+            if (isSpectator) {
+                identityBar.classList.add('hidden');
+                spectatorBanner.classList.remove('hidden');
+                roleBadge.textContent = '👁️ Chỉ Xem';
+                roleBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30';
+            } else {
+                identityBar.classList.remove('hidden');
+                spectatorBanner.classList.add('hidden');
+                document.getElementById('display-my-name').textContent = myInfo.name;
+                document.getElementById('display-my-code').textContent = state.myPlayerCode;
+
+                if (isDealer) {
+                    roleBadge.textContent = '👑 Bạn là Nhà Cái';
+                    roleBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30';
+                } else {
+                    roleBadge.textContent = '👤 Nhà Con';
+                    roleBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30';
+                }
             }
 
             const statusBadge = document.getElementById('room-status-badge');
@@ -950,7 +1033,11 @@
                 statusBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-400 font-medium';
                 document.getElementById('active-round-panel').classList.add('hidden');
                 document.getElementById('final-summary-panel').classList.remove('hidden');
-                if (isDealer) document.getElementById('final-dealer-actions').classList.remove('hidden');
+                if (isDealer) {
+                    document.getElementById('final-dealer-actions').classList.remove('hidden');
+                } else {
+                    document.getElementById('final-dealer-actions').classList.add('hidden');
+                }
                 renderFinalSummary();
             } else {
                 statusBadge.textContent = 'Đang chơi';
@@ -959,7 +1046,12 @@
                 document.getElementById('final-summary-panel').classList.add('hidden');
             }
 
-            if (isDealer) {
+            // Phân quyền hiển thị khu vực thao tác
+            if (isSpectator) {
+                document.getElementById('player-bet-controls').classList.add('hidden');
+                document.getElementById('dealer-round-controls').classList.add('hidden');
+                document.getElementById('dealer-instruction').classList.add('hidden');
+            } else if (isDealer) {
                 document.getElementById('player-bet-controls').classList.add('hidden');
                 document.getElementById('dealer-round-controls').classList.remove('hidden');
                 document.getElementById('dealer-instruction').classList.remove('hidden');
@@ -978,7 +1070,8 @@
 
         function renderScoreboard() {
             const data = state.roomData;
-            const isDealer = (state.myPlayerCode === data.dealerCode);
+            const isSpectator = state.isSpectator;
+            const isDealer = !isSpectator && (state.myPlayerCode === data.dealerCode);
             const container = document.getElementById('scoreboard-list');
             const playersMap = data.players || {};
 
@@ -1005,19 +1098,26 @@
                         colorClass = 'text-rose-400 font-bold';
                     }
 
+                    // Chỉ Nhà Cái mới có nút xóa thành viên (Chế độ Xem không được xóa)
                     const deleteBtn = isDealer 
                         ? `<button onclick="removePlayer('${p.code}')" class="ml-2 text-slate-500 hover:text-rose-400 text-xs px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60" title="Xóa thành viên">✕</button>` 
                         : '';
 
-                    const codeTag = isDealer ? `<span class="text-[10px] font-mono text-slate-500 ml-1">[${p.code}]</span>` : '';
+                    // Hiển thị mã code từng Con cho cả Nhà Cái VÀ Chế độ Xem
+                    const showCode = isDealer || isSpectator;
+                    const codeTag = showCode 
+                        ? `<span class="text-[11px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded ml-1.5">${p.code}</span>` 
+                        : '';
+
+                    const isMeLabel = (!isSpectator && p.code === state.myPlayerCode) ? ' (Bạn)' : '';
 
                     return `
                         <div class="flex items-center justify-between py-1.5 px-2.5 rounded-lg bg-slate-900/50">
-                            <div class="flex items-center">
-                                <span class="text-sm text-slate-200 font-medium">${p.name} ${p.code === state.myPlayerCode ? '(Bạn)' : ''}</span>
+                            <div class="flex items-center flex-wrap gap-y-1">
+                                <span class="text-sm text-slate-200 font-medium">${p.name}${isMeLabel}</span>
                                 ${codeTag}
                             </div>
-                            <div class="flex items-center">
+                            <div class="flex items-center shrink-0">
                                 <span class="text-xs ${colorClass}">${statusText}</span>
                                 ${deleteBtn}
                             </div>
@@ -1033,7 +1133,8 @@
 
         function renderCurrentBetsList() {
             const data = state.roomData;
-            const isDealer = (state.myPlayerCode === data.dealerCode);
+            const isSpectator = state.isSpectator;
+            const isDealer = !isSpectator && (state.myPlayerCode === data.dealerCode);
             const playersMap = data.players || {};
             const bets = data.currentRound?.bets || {};
             const container = document.getElementById('current-bets-list');
@@ -1054,10 +1155,17 @@
                 const cur = state.tempOutcomes[pCode] || { result: null, x2: false };
                 const isTie = cur.result === 'tie';
 
+                // Giao diện cho Nhà Con và Chế độ Xem (không có nút chấm điểm)
                 if (!isDealer) {
+                    const codeTag = isSpectator 
+                        ? `<span class="text-[10px] font-mono text-amber-300/90 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded ml-1.5">${pCode}</span>` 
+                        : '';
                     return `
                         <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
-                            <span class="text-sm font-medium text-white">${playerName}</span>
+                            <div class="flex items-center">
+                                <span class="text-sm font-medium text-white">${playerName}</span>
+                                ${codeTag}
+                            </div>
                             <span class="font-mono font-bold text-amber-400 text-sm">${amt.toLocaleString('vi-VN')}k</span>
                         </div>
                     `;
@@ -1111,6 +1219,7 @@
 
         function renderFinalSummary() {
             const data = state.roomData;
+            const isSpectator = state.isSpectator;
             const history = Array.isArray(data.history) ? data.history : [];
             document.getElementById('final-total-rounds').textContent = history.length;
 
@@ -1124,11 +1233,15 @@
 
             container.innerHTML = nonDealers.map(p => {
                 const bal = p.balance || 0;
+                const codeTag = isSpectator 
+                    ? `<span class="text-[10px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded ml-1.5">${p.code}</span>` 
+                    : '';
+
                 if (bal > 0) {
                     return `
                         <div class="p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/30 flex justify-between items-center">
                             <div>
-                                <p class="text-sm font-bold text-white">${p.name}</p>
+                                <p class="text-sm font-bold text-white flex items-center">${p.name}${codeTag}</p>
                                 <p class="text-xs text-emerald-400">Cái (${dealerName}) phải trả cho ${p.name}</p>
                             </div>
                             <span class="text-base font-extrabold text-emerald-400">+${bal.toLocaleString('vi-VN')}k</span>
@@ -1138,7 +1251,7 @@
                     return `
                         <div class="p-3 rounded-xl bg-rose-950/40 border border-rose-500/30 flex justify-between items-center">
                             <div>
-                                <p class="text-sm font-bold text-white">${p.name}</p>
+                                <p class="text-sm font-bold text-white flex items-center">${p.name}${codeTag}</p>
                                 <p class="text-xs text-rose-400">${p.name} phải trả nợ cho Cái (${dealerName})</p>
                             </div>
                             <span class="text-base font-extrabold text-rose-400">-${Math.abs(bal).toLocaleString('vi-VN')}k</span>
@@ -1147,7 +1260,7 @@
                 } else {
                     return `
                         <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800 flex justify-between items-center">
-                            <p class="text-sm font-medium text-slate-300">${p.name}</p>
+                            <p class="text-sm font-medium text-slate-300 flex items-center">${p.name}${codeTag}</p>
                             <span class="text-xs text-slate-400">Huề tiền (0k)</span>
                         </div>
                     `;
