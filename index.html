@@ -44,7 +44,7 @@
         </button>
     </header>
 
-    <!-- MÀN HÌNH 1: SẢNH CHỜ (TINH GỌN 3 TAB RÕ RÀNG) -->
+    <!-- MÀN HÌNH 1: SẢNH CHỜ -->
     <main id="lobby-screen" class="w-full max-w-md space-y-4">
         <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
             
@@ -64,7 +64,7 @@
                 </button>
             </div>
 
-            <!-- TAB 1: VÀO BÀN (Dành cho Nhà Con tham gia mới) -->
+            <!-- TAB 1: VÀO BÀN (Dành cho người tham gia mới) -->
             <div id="panel-join" class="space-y-3.5">
                 <div>
                     <label class="block text-xs font-medium text-slate-300 mb-1.5">1. Mã phòng</label>
@@ -80,7 +80,7 @@
                     class="w-full btn-press bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl shadow-lg shadow-blue-900/30 transition text-sm">
                     Vào Chơi Ngay →
                 </button>
-                <p class="text-[11px] text-slate-400 text-center">Vào xong bạn sẽ nhận 1 <span class="text-amber-400 font-medium">Mã 4 ký tự</span> để dùng nếu lỡ thoát ra.</p>
+                <p class="text-[11px] text-slate-400 text-center">Hệ thống sẽ kiểm tra trùng tên tự động để bảo toàn tiền của bạn.</p>
             </div>
 
             <!-- TAB 2: TẠO BÀN MỚI (Dành riêng cho Nhà Cái) -->
@@ -99,24 +99,24 @@
                 </button>
             </div>
 
-            <!-- TAB 3: VÀO LẠI BẰNG MÃ CÁ NHÂN (Khi thoát ra muốn vào đúng chỗ cũ) -->
+            <!-- TAB 3: VÀO LẠI BẰNG MÃ CODE HOẶC TÊN CŨ -->
             <div id="panel-rejoin" class="hidden space-y-3.5">
                 <div class="bg-amber-950/30 border border-amber-500/20 rounded-xl p-3 text-xs text-amber-200/90">
-                    Dùng khi bạn đã có mặt trong bàn nhưng lỡ thoát ra. Nhập <strong>Mã cá nhân</strong> để giữ nguyên tiền cũ.
+                    Dùng khi bạn đã có mặt trong bàn nhưng lỡ thoát ra. Nhập <strong>Mã cá nhân</strong> hoặc <strong>Tên cũ</strong> (không phân biệt hoa/thường) để vào lại đúng chỗ.
                 </div>
-                <div class="grid grid-cols-2 gap-2.5">
+                <div class="space-y-2.5">
                     <div>
-                        <label class="block text-xs font-medium text-slate-300 mb-1.5">Mã phòng</label>
-                        <input type="text" id="rejoin-room-code" maxlength="6" placeholder="VD: 8492" 
-                            class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-center font-mono font-bold uppercase tracking-widest text-white placeholder-slate-600 focus:outline-none focus:border-amber-500">
+                        <label class="block text-xs font-medium text-slate-300 mb-1.5">1. Mã phòng</label>
+                        <input type="text" id="rejoin-room-code" maxlength="6" placeholder="Nhập mã phòng (VD: 8492)" 
+                            class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-center font-mono font-bold uppercase tracking-widest text-white placeholder-slate-600 focus:outline-none focus:border-amber-500">
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-300 mb-1.5">Mã cá nhân</label>
-                        <input type="text" id="rejoin-player-code" maxlength="6" placeholder="VD: A7K9" 
-                            class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-center font-mono font-bold uppercase tracking-widest text-amber-400 placeholder-slate-600 focus:outline-none focus:border-amber-500">
+                        <label class="block text-xs font-medium text-slate-300 mb-1.5">2. Mã cá nhân HOẶC Tên của bạn</label>
+                        <input type="text" id="rejoin-identifier" placeholder="VD: A7K9 hoặc Nam" 
+                            class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-center font-semibold text-amber-400 placeholder-slate-500 focus:outline-none focus:border-amber-500">
                     </div>
                 </div>
-                <button onclick="rejoinWithCode()" id="btn-rejoin-code"
+                <button onclick="rejoinWithCodeOrName()" id="btn-rejoin-code"
                     class="w-full btn-press bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-3 rounded-xl shadow-lg shadow-amber-900/20 transition text-sm">
                     🚀 Quay Lại Đúng Vị Trí Cũ
                 </button>
@@ -134,6 +134,37 @@
             </div>
         </div>
     </main>
+
+    <!-- MODAL CẢNH BÁO TRÙNG TÊN KHI VÀO BÀN -->
+    <div id="duplicate-name-modal" onclick="closeDuplicateModal()" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div onclick="event.stopPropagation()" class="w-full max-w-sm bg-slate-900 border-2 border-amber-500/50 rounded-2xl p-5 shadow-2xl space-y-4">
+            <div class="flex items-center gap-2.5">
+                <span class="text-2xl">⚠️</span>
+                <div>
+                    <h3 class="font-bold text-base text-white">Tên này đã tồn tại trong bàn!</h3>
+                    <p class="text-xs text-slate-400">Phòng #<span id="dup-room-code" class="text-emerald-400 font-mono">----</span></p>
+                </div>
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1 text-xs">
+                <p class="text-slate-300">Tài khoản tìm thấy: <strong id="dup-existing-name" class="text-white text-sm">---</strong> <span id="dup-role-tag" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 ml-1">---</span></p>
+                <p class="text-slate-400">Mã cá nhân: <span id="dup-existing-code" class="font-mono font-bold text-amber-400">----</span> • Số dư hiện tại: <strong id="dup-existing-balance" class="text-white">0k</strong></p>
+            </div>
+
+            <p class="text-xs text-slate-300 leading-relaxed">
+                Bạn muốn <strong>vào lại tài khoản cũ</strong> này để giữ nguyên tiền và vị trí, hay quay lại <strong>đặt tên mới</strong> khác?
+            </p>
+
+            <div class="space-y-2 pt-1">
+                <button type="button" onclick="confirmUseExistingAccount()" class="w-full btn-press bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-xs transition">
+                    ✓ Vào Lại Tài Khoản Cũ Này
+                </button>
+                <button type="button" onclick="chooseNewNameInstead()" class="w-full btn-press bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-2.5 rounded-xl text-xs border border-slate-700 transition">
+                    ✏️ Tạo Mới Với Tên Khác
+                </button>
+            </div>
+        </div>
+    </div>
 
     <!-- MÀN HÌNH 2: BÀN CHƠI CHÍNH -->
     <main id="game-screen" class="hidden w-full max-w-md space-y-4 pb-12">
@@ -347,7 +378,8 @@
             isSpectator: false,
             roomData: null,
             roomListenerRef: null,
-            tempOutcomes: {}
+            tempOutcomes: {},
+            pendingDuplicateMatch: null // { roomCode, playerObj, isDealer }
         };
         window.state = state;
 
@@ -377,6 +409,60 @@
             return `${sign}${amount.toLocaleString('vi-VN')}k`;
         }
 
+        // Tìm người chơi trong phòng khớp theo Mã Code HOẶC Tên (không phân biệt hoa/thường)
+        function findPlayerByCodeOrName(roomData, identifier) {
+            if (!roomData || !roomData.players || !identifier) return null;
+            const clean = identifier.trim().toLowerCase();
+            if (!clean) return null;
+
+            const playersList = Object.values(roomData.players).filter(Boolean);
+
+            // 1. Ưu tiên khớp chính xác Mã Code (không phân biệt hoa/thường)
+            const byCode = playersList.find(p => (p.code || '').trim().toLowerCase() === clean);
+            if (byCode) return byCode;
+
+            // 2. Khớp theo Tên hiển thị (không phân biệt hoa/thường)
+            const byName = playersList.find(p => (p.name || '').trim().toLowerCase() === clean);
+            return byName || null;
+        }
+
+        // ==========================================
+        // MODAL CẢNH BÁO TRÙNG TÊN
+        // ==========================================
+        function openDuplicateModal(roomCode, roomData, matchedPlayer) {
+            const isDealer = (matchedPlayer.code === roomData.dealerCode);
+            state.pendingDuplicateMatch = { roomCode, playerObj: matchedPlayer, isDealer };
+
+            document.getElementById('dup-room-code').textContent = roomCode;
+            document.getElementById('dup-existing-name').textContent = matchedPlayer.name;
+            document.getElementById('dup-existing-code').textContent = matchedPlayer.code;
+            document.getElementById('dup-role-tag').textContent = isDealer ? '👑 Nhà Cái' : '👤 Nhà Con';
+            document.getElementById('dup-existing-balance').textContent = isDealer ? 'Quản lý bàn' : formatMoney(matchedPlayer.balance || 0);
+
+            document.getElementById('duplicate-name-modal').classList.remove('hidden');
+        }
+
+        window.closeDuplicateModal = function() {
+            document.getElementById('duplicate-name-modal').classList.add('hidden');
+            state.pendingDuplicateMatch = null;
+        };
+
+        window.confirmUseExistingAccount = function() {
+            const pending = state.pendingDuplicateMatch;
+            if (!pending) return;
+            closeDuplicateModal();
+            enterRoom(pending.roomCode, pending.playerObj.code, false);
+            showToast(`Đã vào lại tài khoản "${pending.playerObj.name}" (${pending.playerObj.code})!`);
+        };
+
+        window.chooseNewNameInstead = function() {
+            closeDuplicateModal();
+            const nameInput = document.getElementById('join-player-name');
+            nameInput.focus();
+            nameInput.select();
+            showToast('Hãy nhập tên mới khác để không bị trùng!');
+        };
+
         // ==========================================
         // ZOOM PANEL SỐ TIỀN CÁ NHÂN
         // ==========================================
@@ -400,7 +486,7 @@
         };
 
         // ==========================================
-        // CHUYỂN TAB SẢNH CHỜ (3 TAB ĐƠN GIẢN)
+        // CHUYỂN TAB SẢNH CHỜ
         // ==========================================
         window.switchLobbyTab = function(tab) {
             state.lobbyTab = tab;
@@ -443,7 +529,7 @@
                 }
 
                 if (savedRoom === roomParam && savedPlayerCode) {
-                    document.getElementById('rejoin-player-code').value = savedPlayerCode;
+                    document.getElementById('rejoin-identifier').value = savedPlayerCode;
                     const ok = await attemptRejoin(roomParam, savedPlayerCode, true);
                     if (!ok) {
                         localStorage.removeItem('fb_last_room');
@@ -461,7 +547,7 @@
         });
 
         // ==========================================
-        // DANH SÁCH PHÒNG Ở SẢNH (XEM / CHỌN / XÓA)
+        // DANH SÁCH PHÒNG Ở SẢNH
         // ==========================================
         function listenLobbyRooms() {
             const roomsRef = ref(db, 'rooms');
@@ -567,7 +653,7 @@
         };
 
         // ==========================================
-        // 1. TẠO PHÒNG MỚI / VÀO MỚI
+        // 1. TẠO PHÒNG MỚI / VÀO BÀN (CÓ KIỂM TRA TRÙNG TÊN)
         // ==========================================
         window.createNewRoom = async function() {
             const name = document.getElementById('create-dealer-name').value.trim();
@@ -634,7 +720,7 @@
 
             const btn = document.getElementById('btn-join-new');
             btn.disabled = true;
-            btn.textContent = 'Đang vào...';
+            btn.textContent = 'Đang kiểm tra...';
 
             try {
                 const snap = await get(ref(db, `rooms/${roomCode}`));
@@ -645,6 +731,14 @@
 
                 const roomData = snap.val();
 
+                // KIỂM TRA TRÙNG TÊN (KHÔNG PHÂN BIỆT HOA/THƯỜNG) TRƯỚC KHI TẠO MỚI
+                const existingMatch = findPlayerByCodeOrName(roomData, name);
+                if (existingMatch && (existingMatch.name || '').trim().toLowerCase() === name.toLowerCase()) {
+                    openDuplicateModal(roomCode, roomData, existingMatch);
+                    return;
+                }
+
+                // Nếu chưa trùng tên nhưng phòng đã chốt sổ -> chặn thêm mới
                 if (roomData.status === 'ended') {
                     showToast(`🚫 Phòng #${roomCode} đã chốt sổ, không thể thêm thành viên mới!`);
                     return;
@@ -674,30 +768,30 @@
         };
 
         // ==========================================
-        // 2. VÀO LẠI BẰNG MÃ CODE
+        // 2. VÀO LẠI BẰNG MÃ CODE HOẶC TÊN (KHÔNG PHÂN BIỆT HOA/THƯỜNG)
         // ==========================================
-        window.rejoinWithCode = async function() {
+        window.rejoinWithCodeOrName = async function() {
             const roomCode = document.getElementById('rejoin-room-code').value.trim().toUpperCase();
-            const playerCode = document.getElementById('rejoin-player-code').value.trim().toUpperCase();
+            const identifier = document.getElementById('rejoin-identifier').value.trim();
 
-            if (!roomCode || !playerCode) {
-                showToast('Vui lòng nhập đủ Mã phòng và Mã cá nhân!');
+            if (!roomCode || !identifier) {
+                showToast('Vui lòng nhập đủ Mã phòng và Mã cá nhân (hoặc Tên)!');
                 return;
             }
 
             const btn = document.getElementById('btn-rejoin-code');
             btn.disabled = true;
-            btn.textContent = 'Đang kiểm tra mã...';
+            btn.textContent = 'Đang tìm tài khoản...';
 
             try {
-                await attemptRejoin(roomCode, playerCode, false);
+                await attemptRejoin(roomCode, identifier, false);
             } finally {
                 btn.disabled = false;
                 btn.textContent = '🚀 Quay Lại Đúng Vị Trí Cũ';
             }
         };
 
-        async function attemptRejoin(roomCode, playerCode, silent) {
+        async function attemptRejoin(roomCode, identifier, silent) {
             try {
                 const snap = await get(ref(db, `rooms/${roomCode}`));
                 if (!snap.exists()) {
@@ -705,13 +799,15 @@
                     return false;
                 }
                 const roomData = snap.val();
-                if (!roomData.players || !roomData.players[playerCode]) {
-                    if (!silent) showToast(`Mã cá nhân "${playerCode}" không có trong phòng #${roomCode}!`);
+                const matchedPlayer = findPlayerByCodeOrName(roomData, identifier);
+
+                if (!matchedPlayer) {
+                    if (!silent) showToast(`Không tìm thấy mã hoặc tên "${identifier}" trong phòng #${roomCode}!`);
                     return false;
                 }
 
-                enterRoom(roomCode, playerCode, false);
-                if (!silent) showToast(`Chào mừng ${roomData.players[playerCode].name} quay lại!`);
+                enterRoom(roomCode, matchedPlayer.code, false);
+                if (!silent) showToast(`Chào mừng ${matchedPlayer.name} (${matchedPlayer.code}) quay lại!`);
                 return true;
             } catch (err) {
                 if (!silent) showToast('Lỗi kết nối: ' + err.message);
@@ -720,7 +816,7 @@
         }
 
         // ==========================================
-        // QUẢN LÝ PHIÊN TRONG BÀN & THOÁT BÀN
+        // QUẢN LÝ PHIÊN TRONG BÀN & THOÁT BÀN (GIỮ NGUYÊN DỮ LIỆU FIREBASE)
         // ==========================================
         function enterRoom(roomCode, myPlayerCode, isSpectator = false) {
             state.roomCode = roomCode;
@@ -753,7 +849,7 @@
                     return;
                 }
                 if (!state.isSpectator && (!data.players || !data.players[state.myPlayerCode])) {
-                    showToast('Bạn đã được mời ra khỏi bàn!');
+                    showToast('Tài khoản này không còn trong bàn!');
                     leaveRoom();
                     return;
                 }
@@ -771,6 +867,7 @@
             });
         }
 
+        // Thoát về sảnh chờ - KHÔNG xóa dữ liệu players trên Firebase
         window.leaveRoom = function() {
             closeBetZoomModal();
             if (state.roomListenerRef) {
@@ -783,7 +880,8 @@
 
             if (state.roomCode && state.myPlayerCode && !state.isSpectator) {
                 document.getElementById('rejoin-room-code').value = state.roomCode;
-                document.getElementById('rejoin-player-code').value = state.myPlayerCode;
+                document.getElementById('rejoin-identifier').value = state.myPlayerCode;
+                document.getElementById('join-room-code').value = state.roomCode;
             }
 
             state.roomCode = '';
@@ -806,11 +904,21 @@
             const newName = prompt('Nhập tên mới của bạn (số dư & cược vẫn giữ nguyên):', currentName);
             if (!newName || !newName.trim() || newName.trim() === currentName) return;
 
+            const cleanNew = newName.trim();
+            // Kiểm tra tránh đổi trùng tên người khác trong bàn
+            const conflict = Object.values(state.roomData?.players || {}).find(
+                p => p && p.code !== state.myPlayerCode && (p.name || '').trim().toLowerCase() === cleanNew.toLowerCase()
+            );
+            if (conflict) {
+                showToast(`Tên "${cleanNew}" đã có người khác trong bàn dùng rồi!`);
+                return;
+            }
+
             try {
                 await update(ref(db, `rooms/${state.roomCode}/players/${state.myPlayerCode}`), {
-                    name: newName.trim()
+                    name: cleanNew
                 });
-                showToast(`Đã đổi tên thành "${newName.trim()}"`);
+                showToast(`Đã đổi tên thành "${cleanNew}"`);
             } catch (err) {
                 showToast('Lỗi đổi tên: ' + err.message);
             }
@@ -1004,7 +1112,14 @@
             const guestName = prompt('Nhập tên người chơi (thêm hộ nếu họ không dùng điện thoại):');
             if (!guestName || !guestName.trim()) return;
 
-            const betStr = prompt(`Nhập tiền đặt ván này cho ${guestName.trim()} (nghìn đồng, VD: 20):`, '10');
+            const cleanGuest = guestName.trim();
+            const existing = findPlayerByCodeOrName(state.roomData, cleanGuest);
+            if (existing && (existing.name || '').trim().toLowerCase() === cleanGuest.toLowerCase()) {
+                showToast(`Tên "${existing.name}" đã có trong bàn rồi (Mã: ${existing.code})!`);
+                return;
+            }
+
+            const betStr = prompt(`Nhập tiền đặt ván này cho ${cleanGuest} (nghìn đồng, VD: 20):`, '10');
             const betAmt = parseInt(betStr, 10);
             if (isNaN(betAmt) || betAmt < 0) return;
 
@@ -1017,7 +1132,7 @@
                 const updates = {};
                 updates[`rooms/${state.roomCode}/players/${guestCode}`] = {
                     code: guestCode,
-                    name: guestName.trim(),
+                    name: cleanGuest,
                     balance: 0,
                     joinedAt: Date.now()
                 };
@@ -1025,7 +1140,7 @@
                     updates[`rooms/${state.roomCode}/currentRound/bets/${guestCode}`] = betAmt;
                 }
                 await update(ref(db), updates);
-                showToast(`Đã thêm ${guestName.trim()} (Mã: ${guestCode})`);
+                showToast(`Đã thêm ${cleanGuest} (Mã: ${guestCode})`);
             } catch (err) {
                 showToast('Lỗi thêm người chơi: ' + err.message);
             }
