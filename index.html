@@ -80,7 +80,7 @@
                     class="w-full btn-press bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl shadow-lg shadow-blue-900/30 transition text-sm">
                     Vào Chơi Ngay →
                 </button>
-                <p class="text-[11px] text-slate-400 text-center">Hệ thống sẽ kiểm tra trùng tên tự động để bảo toàn tiền của bạn.</p>
+                <p class="text-[11px] text-slate-400 text-center">Hệ thống tự động kiểm tra trùng tên để bảo toàn tiền của bạn.</p>
             </div>
 
             <!-- TAB 2: TẠO BÀN MỚI (Dành riêng cho Nhà Cái) -->
@@ -379,7 +379,7 @@
             roomData: null,
             roomListenerRef: null,
             tempOutcomes: {},
-            pendingDuplicateMatch: null // { roomCode, playerObj, isDealer }
+            pendingDuplicateMatch: null
         };
         window.state = state;
 
@@ -417,11 +417,9 @@
 
             const playersList = Object.values(roomData.players).filter(Boolean);
 
-            // 1. Ưu tiên khớp chính xác Mã Code (không phân biệt hoa/thường)
             const byCode = playersList.find(p => (p.code || '').trim().toLowerCase() === clean);
             if (byCode) return byCode;
 
-            // 2. Khớp theo Tên hiển thị (không phân biệt hoa/thường)
             const byName = playersList.find(p => (p.name || '').trim().toLowerCase() === clean);
             return byName || null;
         }
@@ -731,14 +729,13 @@
 
                 const roomData = snap.val();
 
-                // KIỂM TRA TRÙNG TÊN (KHÔNG PHÂN BIỆT HOA/THƯỜNG) TRƯỚC KHI TẠO MỚI
+                // Kiểm tra trùng tên (không phân biệt hoa/thường) trước khi tạo mới
                 const existingMatch = findPlayerByCodeOrName(roomData, name);
                 if (existingMatch && (existingMatch.name || '').trim().toLowerCase() === name.toLowerCase()) {
                     openDuplicateModal(roomCode, roomData, existingMatch);
                     return;
                 }
 
-                // Nếu chưa trùng tên nhưng phòng đã chốt sổ -> chặn thêm mới
                 if (roomData.status === 'ended') {
                     showToast(`🚫 Phòng #${roomCode} đã chốt sổ, không thể thêm thành viên mới!`);
                     return;
@@ -867,7 +864,6 @@
             });
         }
 
-        // Thoát về sảnh chờ - KHÔNG xóa dữ liệu players trên Firebase
         window.leaveRoom = function() {
             closeBetZoomModal();
             if (state.roomListenerRef) {
@@ -905,7 +901,6 @@
             if (!newName || !newName.trim() || newName.trim() === currentName) return;
 
             const cleanNew = newName.trim();
-            // Kiểm tra tránh đổi trùng tên người khác trong bàn
             const conflict = Object.values(state.roomData?.players || {}).find(
                 p => p && p.code !== state.myPlayerCode && (p.name || '').trim().toLowerCase() === cleanNew.toLowerCase()
             );
