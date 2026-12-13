@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Sòng Bài Nhóm - Firebase Real-time</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
         body {
             font-family: 'Inter', sans-serif;
@@ -198,7 +198,14 @@
             <div id="player-bet-controls" class="hidden space-y-3 bg-slate-900/60 p-3.5 rounded-xl border border-slate-800">
                 <div class="flex justify-between items-center">
                     <span class="text-xs text-slate-400">Tiền đặt của bạn:</span>
-                    <span id="my-current-bet" class="font-bold text-base text-amber-400">0k</span>
+                    <div class="flex items-center gap-2">
+                        <span id="my-current-bet" class="font-bold text-base text-amber-400">0k</span>
+                        <button type="button" onclick="openBetZoomModal()" class="btn-press bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 p-1.5 rounded-lg flex items-center justify-center" title="Phóng to số tiền cho Cái xem">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15zM10.5 7.5v6m-3-3h6" />
+                            </svg>
+                        </button>
+                    </div>
                 </div>
                 
                 <!-- Nút chọn nhanh mức tiền -->
@@ -280,6 +287,29 @@
 
     </main>
 
+    <!-- MODAL ZOOM SỐ TIỀN ĐẶT CƯỢC (CLICK BÊN NGOÀI ĐỂ ĐÓNG) -->
+    <div id="bet-zoom-modal" onclick="closeBetZoomModal()" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-5">
+        <div onclick="event.stopPropagation()" class="w-full max-w-sm bg-slate-900 border-2 border-amber-500/50 rounded-3xl p-7 text-center shadow-2xl shadow-amber-500/10 space-y-4">
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-xs text-slate-300">
+                <span>Phòng #<strong id="zoom-room-code" class="text-emerald-400">----</strong></span>
+                <span>•</span>
+                <span>Ván #<strong id="zoom-round-num" class="text-amber-400">1</strong></span>
+            </div>
+
+            <div>
+                <p class="text-xs uppercase tracking-widest text-slate-400 mb-1">Người đặt cược</p>
+                <h3 id="zoom-player-name" class="text-2xl font-extrabold text-white">---</h3>
+            </div>
+
+            <div class="py-5 px-3 rounded-2xl bg-slate-950/90 border border-amber-500/30">
+                <p class="text-xs text-slate-400 mb-1">Số tiền đang đặt</p>
+                <div id="zoom-bet-amount" class="text-6xl font-black font-mono text-amber-400 tracking-tight">0k</div>
+            </div>
+
+            <p class="text-[11px] text-slate-400">Chạm ra vùng tối bên ngoài để đóng</p>
+        </div>
+    </div>
+
     <!-- Toast Notification -->
     <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-800 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-xl border border-slate-700 opacity-0 pointer-events-none transition-opacity duration-200 z-50">
         Thông báo
@@ -340,6 +370,28 @@
         }
 
         // ==========================================
+        // ZOOM PANEL SỐ TIỀN CÁ NHÂN
+        // ==========================================
+        window.openBetZoomModal = function() {
+            const data = state.roomData;
+            if (!data || state.isSpectator || !state.myPlayerCode) return;
+
+            const myName = data.players?.[state.myPlayerCode]?.name || 'Bạn';
+            const myBet = data.currentRound?.bets?.[state.myPlayerCode] || 0;
+
+            document.getElementById('zoom-room-code').textContent = data.roomCode || '----';
+            document.getElementById('zoom-round-num').textContent = data.currentRound?.roundNumber || 1;
+            document.getElementById('zoom-player-name').textContent = myName;
+            document.getElementById('zoom-bet-amount').textContent = `${myBet.toLocaleString('vi-VN')}k`;
+
+            document.getElementById('bet-zoom-modal').classList.remove('hidden');
+        };
+
+        window.closeBetZoomModal = function() {
+            document.getElementById('bet-zoom-modal').classList.add('hidden');
+        };
+
+        // ==========================================
         // KHỞI TẠO & KIỂM SOÁT PHIÊN
         // ==========================================
         window.addEventListener('DOMContentLoaded', async () => {
@@ -355,7 +407,6 @@
                 document.getElementById('new-join-room-code').value = roomParam;
                 document.getElementById('existing-room-code').value = roomParam;
 
-                // Nếu URL có ?room=XXXX&mode=view -> vào thẳng chế độ Xem
                 if (modeParam === 'view') {
                     await viewRoomReadOnly(roomParam);
                     return;
@@ -458,7 +509,6 @@
             });
         }
 
-        // Vào phòng ở chế độ CHỈ XEM (Read-only)
         window.viewRoomReadOnly = async function(roomCode) {
             if (!roomCode) return;
             try {
@@ -580,7 +630,6 @@
 
                 const roomData = snap.val();
 
-                // CHẶN THÊM THÀNH VIÊN MỚI NẾU PHÒNG ĐÃ CHỐT SỔ
                 if (roomData.status === 'ended') {
                     showToast(`🚫 Phòng #${roomCode} đã chốt sổ, không thể thêm thành viên mới!`);
                     return;
@@ -688,7 +737,6 @@
                     leaveRoom();
                     return;
                 }
-                // Chỉ kiểm tra tồn tại playerCode nếu KHÔNG phải chế độ Xem
                 if (!state.isSpectator && (!data.players || !data.players[state.myPlayerCode])) {
                     showToast('Bạn đã được mời ra khỏi bàn!');
                     leaveRoom();
@@ -696,6 +744,12 @@
                 }
                 state.roomData = data;
                 renderGameScreen();
+
+                // Nếu modal zoom đang mở, tự động cập nhật số tiền real-time bên trong modal
+                if (!document.getElementById('bet-zoom-modal').classList.contains('hidden')) {
+                    openBetZoomModal();
+                }
+
                 document.getElementById('sync-status').textContent = state.isSpectator 
                     ? 'Đang xem trực tiếp (Read-only)' 
                     : 'Trực tuyến • Đồng bộ tức thì';
@@ -704,6 +758,7 @@
         }
 
         window.leaveRoom = function() {
+            closeBetZoomModal();
             if (state.roomListenerRef) {
                 off(state.roomListenerRef);
                 state.roomListenerRef = null;
@@ -993,7 +1048,6 @@
             document.getElementById('display-round-num').textContent = data.currentRound?.roundNumber || 1;
             document.getElementById('current-round-title').textContent = data.currentRound?.roundNumber || 1;
 
-            // Hiển thị mã Nhà Cái khi ở chế độ Xem
             const dealerCodeTag = document.getElementById('display-dealer-code-tag');
             if (isSpectator && data.dealerCode) {
                 dealerCodeTag.textContent = `[${data.dealerCode}]`;
@@ -1002,7 +1056,6 @@
                 dealerCodeTag.classList.add('hidden');
             }
 
-            // Thanh định danh cá nhân vs Banner Chế độ Xem
             const identityBar = document.getElementById('my-identity-bar');
             const spectatorBanner = document.getElementById('spectator-banner');
             const roleBadge = document.getElementById('role-badge');
@@ -1046,7 +1099,6 @@
                 document.getElementById('final-summary-panel').classList.add('hidden');
             }
 
-            // Phân quyền hiển thị khu vực thao tác
             if (isSpectator) {
                 document.getElementById('player-bet-controls').classList.add('hidden');
                 document.getElementById('dealer-round-controls').classList.add('hidden');
@@ -1098,12 +1150,10 @@
                         colorClass = 'text-rose-400 font-bold';
                     }
 
-                    // Chỉ Nhà Cái mới có nút xóa thành viên (Chế độ Xem không được xóa)
                     const deleteBtn = isDealer 
                         ? `<button onclick="removePlayer('${p.code}')" class="ml-2 text-slate-500 hover:text-rose-400 text-xs px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60" title="Xóa thành viên">✕</button>` 
                         : '';
 
-                    // Hiển thị mã code từng Con cho cả Nhà Cái VÀ Chế độ Xem
                     const showCode = isDealer || isSpectator;
                     const codeTag = showCode 
                         ? `<span class="text-[11px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded ml-1.5">${p.code}</span>` 
@@ -1154,19 +1204,33 @@
                 const playerName = playersMap[pCode]?.name || pCode;
                 const cur = state.tempOutcomes[pCode] || { result: null, x2: false };
                 const isTie = cur.result === 'tie';
+                const isMe = !isSpectator && (pCode === state.myPlayerCode);
 
-                // Giao diện cho Nhà Con và Chế độ Xem (không có nút chấm điểm)
+                // Giao diện cho Nhà Con và Chế độ Xem
                 if (!isDealer) {
                     const codeTag = isSpectator 
                         ? `<span class="text-[10px] font-mono text-amber-300/90 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded ml-1.5">${pCode}</span>` 
                         : '';
+                    
+                    // Nút icon Zoom chỉ hiển thị ở dòng tiền cược của chính cá nhân đang dùng
+                    const zoomBtn = isMe 
+                        ? `<button type="button" onclick="openBetZoomModal()" class="ml-2 btn-press bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 p-1.5 rounded-lg flex items-center justify-center" title="Phóng to số tiền">
+                               <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                   <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15zM10.5 7.5v6m-3-3h6" />
+                               </svg>
+                           </button>` 
+                        : '';
+
                     return `
-                        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+                        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/80 border ${isMe ? 'border-amber-500/40' : 'border-slate-800'}">
                             <div class="flex items-center">
-                                <span class="text-sm font-medium text-white">${playerName}</span>
+                                <span class="text-sm font-medium text-white">${playerName}${isMe ? ' (Bạn)' : ''}</span>
                                 ${codeTag}
                             </div>
-                            <span class="font-mono font-bold text-amber-400 text-sm">${amt.toLocaleString('vi-VN')}k</span>
+                            <div class="flex items-center">
+                                <span class="font-mono font-bold text-amber-400 text-sm">${amt.toLocaleString('vi-VN')}k</span>
+                                ${zoomBtn}
+                            </div>
                         </div>
                     `;
                 }
