@@ -237,6 +237,9 @@
                         🏁 Kết Thúc Cuộc Chơi
                     </button>
                 </div>
+                <button onclick="deleteRoomWithPassword(state.roomCode)" class="w-full btn-press bg-rose-950/50 hover:bg-rose-900/70 text-rose-400 border border-rose-800/50 text-xs py-2 rounded-lg mt-1">
+                    🗑️ Xóa Vĩnh Viễn Phòng Này (Cần Pass)
+                </button>
             </div>
         </div>
 
@@ -248,9 +251,14 @@
                 <p class="text-xs text-slate-400">Tổng cộng <span id="final-total-rounds">0</span> ván đã chơi</p>
             </div>
             <div id="final-settlement-list" class="space-y-2.5"></div>
-            <button id="btn-reopen-game" onclick="reopenGame()" class="hidden w-full bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs py-2.5 rounded-xl border border-slate-700">
-                Mở lại bàn để chơi tiếp
-            </button>
+            <div id="final-dealer-actions" class="hidden space-y-2">
+                <button onclick="reopenGame()" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs py-2.5 rounded-xl border border-slate-700">
+                    Mở lại bàn để chơi tiếp
+                </button>
+                <button onclick="deleteRoomWithPassword(state.roomCode)" class="w-full bg-rose-950/60 hover:bg-rose-900/80 text-rose-400 text-xs py-2.5 rounded-xl border border-rose-800/50">
+                    🗑️ Xóa Vĩnh Viễn Phòng Này (Cần Pass)
+                </button>
+            </div>
         </div>
 
         <!-- Lịch sử các ván đã chốt -->
@@ -277,6 +285,8 @@
             databaseURL: "https://danhbai-nhom-default-rtdb.asia-southeast1.firebasedatabase.app/"
         };
 
+        const ADMIN_DELETE_PASS = "13031989";
+
         const app = initializeApp(firebaseConfig);
         const db = getDatabase(app);
 
@@ -289,12 +299,10 @@
             myPlayerCode: '',
             roomData: null,
             roomListenerRef: null,
-            // Lưu lựa chọn chấm điểm của Cái theo playerCode:
-            // { [playerCode]: { result: 'win' | 'lose' | 'tie' | null, x2: boolean } }
             tempOutcomes: {}
         };
+        window.state = state;
 
-        // Sinh mã ngắn dễ đọc (không có O/0/I/1 để tránh nhầm lẫn)
         function generateShortCode(length = 4) {
             const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
             let res = '';
@@ -322,7 +330,7 @@
         }
 
         // ==========================================
-        // KHỞI TẠO & TỰ ĐỘNG KHÔI PHỤC PHIÊN
+        // KHỞI TẠO & KIỂM SOÁT PHIÊN (TRÁNH TỰ VÀO PHÒNG CŨ KHI Ở TRANG CHỦ)
         // ==========================================
         window.addEventListener('DOMContentLoaded', async () => {
             const urlParams = new URLSearchParams(window.location.search);
@@ -333,24 +341,25 @@
             // Lắng nghe danh sách phòng đang mở ở sảnh
             listenLobbyRooms();
 
+            // CHỈ tự động khôi phục phiên khi URL đang ở trong phòng (?room=XXXX)
+            // Nếu mở trang gốc hoặc đã bấm Thoát bàn (URL không có ?room=), luôn ở màn hình Sảnh chờ
             if (roomParam) {
                 document.getElementById('new-join-room-code').value = roomParam;
                 document.getElementById('existing-room-code').value = roomParam;
-            }
 
-            // Nếu có phiên lưu trên máy khớp với phòng đang mở -> tự động vào lại
-            const targetRoom = roomParam || savedRoom;
-            if (targetRoom && savedPlayerCode) {
-                document.getElementById('existing-room-code').value = targetRoom;
-                document.getElementById('existing-player-code').value = savedPlayerCode;
-                const ok = await attemptRejoin(targetRoom, savedPlayerCode, true);
-                if (!ok && roomParam) {
+                if (savedRoom === roomParam && savedPlayerCode) {
+                    document.getElementById('existing-player-code').value = savedPlayerCode;
+                    const ok = await attemptRejoin(roomParam, savedPlayerCode, true);
+                    if (!ok) {
+                        localStorage.removeItem('fb_last_room');
+                        localStorage.removeItem('fb_last_player_code');
+                        switchAuthMode('new');
+                        showToast(`Nhập tên để tham gia phòng #${roomParam}`);
+                    }
+                } else {
                     switchAuthMode('new');
                     showToast(`Nhập tên để tham gia phòng #${roomParam}`);
                 }
-            } else if (roomParam) {
-                switchAuthMode('new');
-                showToast(`Nhập tên để tham gia phòng #${roomParam}`);
             }
         });
 
@@ -375,7 +384,7 @@
         };
 
         // ==========================================
-        // DANH SÁCH PHÒNG Ở SẢNH
+        // DANH SÁCH PHÒNG Ở SẢNH + TÍNH NĂNG XÓA PHÒNG BẰNG PASS
         // ==========================================
         function listenLobbyRooms() {
             const roomsRef = ref(db, 'rooms');
@@ -390,7 +399,7 @@
                 const entries = Object.entries(val)
                     .filter(([_, r]) => r && r.dealerCode)
                     .sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0))
-                    .slice(0, 8);
+                    .slice(0, 12);
 
                 if (entries.length === 0) {
                     container.innerHTML = '<p class="text-xs text-slate-500 text-center py-3">Chưa có phòng nào.</p>';
@@ -400,15 +409,28 @@
                 container.innerHTML = entries.map(([code, r]) => {
                     const dealerName = r.players?.[r.dealerCode]?.name || 'Nhà Cái';
                     const timeStr = r.createdAt ? new Date(r.createdAt).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'}) : '';
+                    const isEnded = r.status === 'ended';
+                    const statusTag = isEnded 
+                        ? '<span class="text-[10px] bg-rose-500/20 text-rose-400 px-1.5 py-0.5 rounded ml-1.5">Đã chốt</span>' 
+                        : '';
+
                     return `
-                        <div onclick="fillRoomCodeFromLobby('${code}')" class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 cursor-pointer transition">
-                            <div>
-                                <span class="font-mono font-bold text-emerald-400 text-sm">#${code}</span>
-                                <span class="text-xs text-slate-300 ml-2">Cái: <strong>${dealerName}</strong></span>
+                        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 transition">
+                            <div onclick="fillRoomCodeFromLobby('${code}')" class="flex-1 cursor-pointer">
+                                <div class="flex items-center">
+                                    <span class="font-mono font-bold text-emerald-400 text-sm">#${code}</span>
+                                    <span class="text-xs text-slate-300 ml-2">Cái: <strong>${dealerName}</strong></span>
+                                    ${statusTag}
+                                </div>
+                                <span class="text-[11px] text-slate-500">Tạo lúc ${timeStr}</span>
                             </div>
-                            <div class="flex items-center gap-2">
-                                <span class="text-[11px] text-slate-500">${timeStr}</span>
-                                <span class="text-xs bg-slate-800 text-emerald-400 px-2 py-0.5 rounded border border-slate-700">Chọn</span>
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="fillRoomCodeFromLobby('${code}')" class="text-xs bg-slate-800 hover:bg-slate-700 text-emerald-400 px-2.5 py-1.5 rounded-lg border border-slate-700">
+                                    Chọn
+                                </button>
+                                <button onclick="deleteRoomWithPassword('${code}')" class="text-xs bg-rose-950/60 hover:bg-rose-900 text-rose-400 px-2.5 py-1.5 rounded-lg border border-rose-800/50" title="Xóa phòng">
+                                    🗑️
+                                </button>
                             </div>
                         </div>
                     `;
@@ -419,10 +441,32 @@
             });
         }
 
+        window.deleteRoomWithPassword = async function(roomCode) {
+            if (!roomCode) return;
+            const pass = prompt(`Nhập mật khẩu quản trị để xóa phòng #${roomCode}:`);
+            if (pass === null) return; // Người dùng bấm Hủy
+
+            if (pass.trim() !== ADMIN_DELETE_PASS) {
+                showToast('❌ Sai mật khẩu! Không có quyền xóa.');
+                return;
+            }
+
+            try {
+                await remove(ref(db, `rooms/${roomCode}`));
+                // Nếu đang ở chính phòng vừa xóa thì thoát ra sảnh
+                if (state.roomCode === roomCode) {
+                    leaveRoom();
+                }
+                showToast(`✅ Đã xóa vĩnh viễn phòng #${roomCode}`);
+            } catch (err) {
+                showToast('Lỗi khi xóa phòng: ' + err.message);
+            }
+        };
+
         window.fillRoomCodeFromLobby = function(code) {
             document.getElementById('new-join-room-code').value = code;
             document.getElementById('existing-room-code').value = code;
-            showToast(`Đã chọn phòng #${code}`);
+            showToast(`Đã điền mã phòng #${code}`);
         };
 
         // ==========================================
@@ -503,7 +547,6 @@
                 }
 
                 const roomData = snap.val();
-                // Tạo mã playerCode không trùng trong phòng
                 let myCode = generateShortCode(4);
                 while (roomData.players && roomData.players[myCode]) {
                     myCode = generateShortCode(4);
@@ -574,7 +617,7 @@
         }
 
         // ==========================================
-        // QUẢN LÝ PHIÊN TRONG BÀN & ĐỔI TÊN
+        // QUẢN LÝ PHIÊN TRONG BÀN & THOÁT BÀN SẠCH SẼ
         // ==========================================
         function enterRoom(roomCode, myPlayerCode) {
             state.roomCode = roomCode;
@@ -590,7 +633,6 @@
             document.getElementById('game-screen').classList.remove('hidden');
             document.getElementById('btn-leave-room').classList.remove('hidden');
 
-            // Hủy listener cũ nếu có và gắn listener real-time cho phòng này
             if (state.roomListenerRef) {
                 off(state.roomListenerRef);
             }
@@ -602,7 +644,6 @@
                     leaveRoom();
                     return;
                 }
-                // Nếu mình bị Nhà Cái xóa khỏi phòng
                 if (!data.players || !data.players[state.myPlayerCode]) {
                     showToast('Bạn đã được mời ra khỏi bàn!');
                     leaveRoom();
@@ -620,11 +661,15 @@
                 off(state.roomListenerRef);
                 state.roomListenerRef = null;
             }
-            // Điền sẵn mã phòng và mã cá nhân vừa thoát vào tab "Đã có sẵn" để tiện vào lại
+
+            // Xóa sạch phiên lưu tự động để refresh không tự nhảy vào ván cũ nữa
+            localStorage.removeItem('fb_last_room');
+            localStorage.removeItem('fb_last_player_code');
+
+            // Điền sẵn mã vừa thoát vào ô nhập tab "Đã có sẵn" (chỉ trên giao diện tạm, F5 sẽ sạch)
             if (state.roomCode && state.myPlayerCode) {
                 document.getElementById('existing-room-code').value = state.roomCode;
                 document.getElementById('existing-player-code').value = state.myPlayerCode;
-                switchAuthMode('existing');
             }
 
             state.roomCode = '';
@@ -632,6 +677,7 @@
             state.roomData = null;
             state.tempOutcomes = {};
 
+            // Xóa tham số ?room= trên thanh địa chỉ URL
             window.history.replaceState({}, '', window.location.pathname);
 
             document.getElementById('game-screen').classList.add('hidden');
@@ -712,18 +758,15 @@
         // CHẤM ĐIỂM CỦA NHÀ CÁI (CON ĂN / CON THUA / HUỀ + X2)
         // ==========================================
         window.selectMainOutcome = function(playerCode, resultType) {
-            // resultType: 'win' | 'lose' | 'tie'
             if (!state.tempOutcomes[playerCode]) {
                 state.tempOutcomes[playerCode] = { result: null, x2: false };
             }
             const cur = state.tempOutcomes[playerCode];
 
             if (cur.result === resultType) {
-                // Bấm lại nút đang chọn -> bỏ chọn
                 cur.result = null;
             } else {
                 cur.result = resultType;
-                // Nếu chọn Huề -> tự động tắt X2
                 if (resultType === 'tie') {
                     cur.x2 = false;
                 }
@@ -736,7 +779,6 @@
                 state.tempOutcomes[playerCode] = { result: null, x2: false };
             }
             const cur = state.tempOutcomes[playerCode];
-            // Nếu đang chọn Huề thì không cho chọn X2
             if (cur.result === 'tie') {
                 showToast('Đã chọn Huề thì không thể chọn X2!');
                 return;
@@ -762,7 +804,6 @@
                 return;
             }
 
-            // Kiểm tra đã chọn Con Ăn / Con Thua / Huề cho tất cả nhà đặt chưa
             const missing = betters.filter(pCode => {
                 const mult = computeMultiplier(state.tempOutcomes[pCode]);
                 return mult === null;
@@ -909,7 +950,7 @@
                 statusBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-400 font-medium';
                 document.getElementById('active-round-panel').classList.add('hidden');
                 document.getElementById('final-summary-panel').classList.remove('hidden');
-                if (isDealer) document.getElementById('btn-reopen-game').classList.remove('hidden');
+                if (isDealer) document.getElementById('final-dealer-actions').classList.remove('hidden');
                 renderFinalSummary();
             } else {
                 statusBadge.textContent = 'Đang chơi';
@@ -968,7 +1009,6 @@
                         ? `<button onclick="removePlayer('${p.code}')" class="ml-2 text-slate-500 hover:text-rose-400 text-xs px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60" title="Xóa thành viên">✕</button>` 
                         : '';
 
-                    // Hiển thị mã code nhỏ bên cạnh để Cái có thể nhắc nếu thành viên quên mã
                     const codeTag = isDealer ? `<span class="text-[10px] font-mono text-slate-500 ml-1">[${p.code}]</span>` : '';
 
                     return `
@@ -1023,7 +1063,6 @@
                     `;
                 }
 
-                // Hiển thị số tiền dự kiến thắng/thua khi Cái đã chọn nút
                 const mult = computeMultiplier(cur);
                 let previewBadge = '';
                 if (mult !== null) {
@@ -1129,7 +1168,6 @@
 
             container.innerHTML = history.map(item => {
                 const details = Object.entries(item.results || {}).map(([pCode, res]) => {
-                    // Ưu tiên lấy tên hiện tại nếu người chơi đã đổi tên trong ván
                     const currentName = playersMap[pCode]?.name || res.name || pCode;
                     const color = res.net > 0 ? 'text-emerald-400' : res.net < 0 ? 'text-rose-400' : 'text-slate-400';
                     const x2Tag = Math.abs(res.multiplier) === 2 ? ' (x2)' : '';
